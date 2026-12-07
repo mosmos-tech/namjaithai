@@ -78,14 +78,14 @@ export function SentCaseCard({ sent }: { sent: SentCase }) {
           locale={locale}
           path="/sos/sent"
           label={t.common.languageSwitchLabel}
-          className="absolute top-3 right-3"
+          className="absolute top-4 right-4"
         />
         <SuccessCheck />
 
-        <h1 className="font-heading text-text-primary mt-3 text-2xl font-bold sm:mt-6 sm:text-4xl">
+        <h1 className="font-heading text-text-primary mt-3 text-2xl font-bold sm:mt-8 sm:text-4xl">
           {t.sent.title}
         </h1>
-        <p className="text-text-secondary mx-auto mt-1 max-w-lg text-base sm:mt-3 sm:text-lg">
+        <p className="text-text-secondary mx-auto mt-1 max-w-lg text-base sm:text-lg">
           {t.sent.subtitle}
         </p>
         {sent.photoWarning && (
@@ -108,7 +108,7 @@ export function SentCaseCard({ sent }: { sent: SentCase }) {
           >
             {sent.caseCode}
           </p>
-          <p className="text-text-primary mt-3 text-base font-semibold sm:mt-4 sm:text-lg">
+          <p className="text-text-primary mt-3 text-base font-semibold sm:text-lg">
             {t.sent.saveHint}
           </p>
           <button
