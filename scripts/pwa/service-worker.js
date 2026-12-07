@@ -6,16 +6,15 @@ const CACHE = "namjaithai-public-" + __CACHE_VERSION__;
 // TF-63: หน้าภาษาอังกฤษของผู้แจ้งต้องเปิดได้ตอนออฟไลน์ด้วย
 // TF-80: หน้ารหัสเคสหลังส่งสำเร็จ (อ่านรหัสจาก sessionStorage) ต้องเปิดได้แม้เน็ตหลุดพอดีตอนเปลี่ยนหน้า
 const PAGES = [
-  "/", "/request", "/sos", "/sos/sent", "/hotlines", "/survival",
-  "/en/request", "/en/sos", "/en/sos/sent", "/en/hotlines",
-const PAGES = [
   "/",
   "/request",
   "/sos",
+  "/sos/sent",
   "/hotlines",
   "/survival",
   "/en/request",
   "/en/sos",
+  "/en/sos/sent",
   "/en/hotlines",
   "/en/survival",
 ];
