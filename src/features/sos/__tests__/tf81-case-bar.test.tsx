@@ -54,6 +54,8 @@ describe("TF-81 Case Bar: Route Guards & Path Normalization", () => {
       "/my-cases",
       "/en/login",
       "/en/rescue/map",
+      "/sos/sent",
+      "/en/sos/sent",
     ];
     for (const path of disallowed) {
       expect(isCaseBarAllowedPath(path), `Expected ${path} to be disallowed`).toBe(false);

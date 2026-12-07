@@ -36,7 +36,8 @@ export type CaseBarSelection =
   | { mode: "track"; primary: CaseBarEntry; others: CaseBarEntry[] }
   | null;
 
-const DISALLOWED_PREFIXES = ["/rescue", "/unit", "/admin", "/login", "/my-cases"];
+// TF-80: หน้าส่งเคสสำเร็จแสดงรหัสเคส + ปุ่มติดตามเคสเองแล้ว แถบซ้ำและดันปุ่มหลุดจอแรกบนจอ 360×640
+const DISALLOWED_PREFIXES = ["/rescue", "/unit", "/admin", "/login", "/my-cases", "/sos/sent"];
 
 const OPEN_STATUS_SET = new Set<string>([
   "NEW",
