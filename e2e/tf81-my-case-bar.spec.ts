@@ -131,8 +131,14 @@ test.describe("TF-81: End-to-End Journey & Review Focus #3 In-Session Activation
     const dbCase = await adminDb().from("cases").select("id").eq("case_code", caseCode).single();
     if (dbCase.data) createdCaseIds.push(dbCase.data.id);
 
-    // In-session loader activation: bar appears in-session right after submit!
+    // TF-80: หน้าส่งสำเร็จมีรหัสเคส + ปุ่มติดตามเคสอยู่แล้ว จึงไม่แสดงแถบซ้ำ
+    await expect(page.getByTestId("sent-case-code")).toHaveText(caseCode);
     const bar = page.getByTestId("my-case-bar");
+    await expect(bar).toHaveCount(0);
+
+    // In-session loader activation: client-side navigation away shows the bar without a reload
+    await page.getByRole("link", { name: "กลับหน้าหลัก" }).click();
+    await expect(page).toHaveURL(/\/$/);
     await expect(bar).toBeVisible({ timeout: 15_000 });
 
     // Scroll to top to inspect positioning below <header>
