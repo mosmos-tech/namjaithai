@@ -52,6 +52,9 @@ type ReporterScoreContext = {
   hasInjured: boolean;
   needs: Need[];
   overridden: boolean;
+  /** TF-88: คำตอบเฉพาะประเภทเหตุ ใช้คำนวณระดับบน server เท่านั้น ห้ามส่งต่อถึงเบราว์เซอร์ */
+  details?: Record<string, unknown>;
+  sensitiveDetails?: Record<string, unknown>;
 };
 
 export interface ReporterRpcClient {
@@ -120,6 +123,7 @@ export async function handleReporterCase(input: {
       hasDisabled: data.hasDisabled,
       hasInjured: data.hasInjured,
       needs: data.needs,
+      details: { ...data.details, ...data.sensitiveDetails },
     });
     const urgency = data.overridden ? data.urgency : triage.level;
     const score = priorityScore({

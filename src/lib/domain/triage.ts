@@ -18,6 +18,13 @@ import { IncidentType } from "./incidents";
  *   2. ออกเองไม่ได้ และ (น้ำถึงเอวขึ้นไป หรือมีผู้ป่วยติดเตียง/ผู้พิการกับน้ำระดับใดก็ได้)
  *      → ขึ้นจากผลตารางอย่างน้อย 1 ระดับ
  *
+ * กติกาตามประเภทเหตุ (TF-88) ใช้ต่อจากแถวสัญญาณอันตราย ก่อนแถวเหลือง — ยกระดับขึ้นอย่างเดียว ไม่ดึงลง
+ * ใช้คำตอบเฉพาะประเภทเหตุ (details = publicDetails + sensitiveDetails) แหล่งอ้างอิงดู docs/triage-evidence.md
+ *   แดง    อุบัติเหตุทางถนนมีคนติดค้าง · งูกัด · มีคนตกน้ำ/จมน้ำ · ติดใต้ซากอาคาร · ติดในควันไฟ
+ *          · อาการทางการแพทย์กลุ่มหายใจ หัวใจ หรือหลอดเลือดสมอง/ชัก
+ *   เหลือง อาการทางการแพทย์อื่น · ถูกสัตว์อื่นที่ไม่ใช่งูกัด/ต่อย
+ *   ทีมจัดการสัตว์อันตราย (ANIMAL_RESPONSE) ไม่ทำให้ได้เหลือง — งูเข้าบ้าน ไม่มีใครถูกกัด ออกเองได้ = เขียว
+ *
  * การตีความ:
  *   - ระดับน้ำในระบบรวม "เอว–หน้าอก" เป็นช่องเดียว จึงนับ "ถึงอก" = เอว–หน้าอก ขึ้นไป
  *     (เอนไปทางให้ระดับสูงไว้ก่อน ตามหลัก over-triage)
@@ -36,6 +43,10 @@ export const TriageReason = {
   SUPPLIES_ONLY: "SUPPLIES_ONLY",
   WATER_LEVEL_UNKNOWN: "WATER_LEVEL_UNKNOWN",
   TRAPPED_ESCALATED: "TRAPPED_ESCALATED",
+  // TF-88 กติกาตามประเภทเหตุ
+  INCIDENT_CRITICAL: "INCIDENT_CRITICAL",
+  INCIDENT_NEEDS_CARE: "INCIDENT_NEEDS_CARE",
+  ANIMAL_REMOVAL_ONLY: "ANIMAL_REMOVAL_ONLY",
   // เคสที่แจ้งก่อนมีระบบคำนวณ (ผู้แจ้งเลือกสีเอง) — ตั้งให้ใน migration ของ TF-55
   REPORTER_SELECTED: "REPORTER_SELECTED",
 } as const;
@@ -57,8 +68,36 @@ export const triageReasonLabel: Record<TriageReason, string> = {
   SUPPLIES_ONLY: "ออกมาเองได้ ไม่มีคนเจ็บ ต้องการแค่สิ่งของ",
   WATER_LEVEL_UNKNOWN: "ไม่ทราบระดับน้ำ",
   TRAPPED_ESCALATED: "ออกมาเองไม่ได้ ในน้ำลึกหรือมีผู้ป่วยติดเตียง/ผู้พิการ — ปรับขึ้น 1 ระดับ",
+  INCIDENT_CRITICAL: "เหตุที่ต้องช่วยด่วนตามประเภทเหตุ (ติดค้าง / งูกัด / คนในน้ำ / อาการรุนแรง)",
+  INCIDENT_NEEDS_CARE: "มีผู้เจ็บป่วยหรือถูกสัตว์ทำร้าย ต้องดูแลโดยเร็ว",
+  ANIMAL_REMOVAL_ONLY: "ไม่มีคนถูกกัด ออกมาเองได้ ต้องการทีมจัดการสัตว์",
   REPORTER_SELECTED: "ผู้แจ้งเลือกสีเอง (แจ้งก่อนมีระบบคำนวณ)",
 };
+
+/** TF-88: ข้อความเหตุผลภาษาอังกฤษ — ขาดรหัสไหน typecheck ล้ม */
+export const triageReasonLabelEn: Record<TriageReason, string> = {
+  DANGER_SIGN: "Life-threatening danger sign",
+  WATER_ROOF: "Water up to the roof",
+  WATER_CHEST_TRAPPED: "Water at chest level or higher and cannot get out",
+  BEDRIDDEN_DEEP_WATER: "Bedridden person with water at waist level or higher",
+  CANNOT_SELF_EVACUATE: "Cannot get out on their own",
+  VULNERABLE_PEOPLE:
+    "Vulnerable people present (older adults, young children, bedridden, disabled or injured)",
+  NEEDS_RESCUE: "Needs evacuation or help beyond supplies",
+  SUPPLIES_ONLY: "Can get out, no one injured, only needs supplies",
+  WATER_LEVEL_UNKNOWN: "Water level unknown",
+  TRAPPED_ESCALATED:
+    "Cannot get out, in deep water or with a bedridden/disabled person — raised one level",
+  INCIDENT_CRITICAL:
+    "Urgent by incident type (trapped / snakebite / person in water / severe symptoms)",
+  INCIDENT_NEEDS_CARE: "Someone is ill or was attacked by an animal and needs prompt care",
+  ANIMAL_REMOVAL_ONLY: "No one bitten, can leave safely, needs an animal response team",
+  REPORTER_SELECTED: "Reporter chose the color (reported before automatic triage)",
+};
+
+export function triageReasonLabels(locale: "th" | "en" = "th"): Record<TriageReason, string> {
+  return locale === "en" ? triageReasonLabelEn : triageReasonLabel;
+}
 
 export interface TriageInput {
   incidentType: IncidentType;
@@ -73,6 +112,10 @@ export interface TriageInput {
   hasDisabled: boolean;
   hasInjured: boolean;
   needs: readonly Need[];
+  /**
+   * TF-88: คำตอบเฉพาะประเภทเหตุ ({ ...publicDetails, ...sensitiveDetails }) ไม่ส่ง = ไม่ใช้กติกาตามประเภทเหตุ
+   */
+  details?: Readonly<Record<string, unknown>>;
 }
 
 export interface TriageResult {
@@ -87,7 +130,7 @@ const DEEP_WATER: readonly WaterLevel[] = [
   WaterLevel.ROOF,
 ];
 
-// "เสบียงหรือของ" — ต้องการแค่กลุ่มนี้ถึงจะได้เขียว
+// ความต้องการที่ไม่ทำให้ได้เหลือง: เสบียงหรือของ + ทีมจัดการสัตว์อันตราย (TF-88)
 const SUPPLY_NEEDS: readonly Need[] = [
   Need.DRINKING_WATER,
   Need.FOOD,
@@ -97,6 +140,32 @@ const SUPPLY_NEEDS: readonly Need[] = [
   Need.LIFE_JACKET,
   Need.PET_FOOD,
 ];
+const NON_URGENT_NEEDS: readonly Need[] = [...SUPPLY_NEEDS, Need.ANIMAL_RESPONSE];
+
+const CRITICAL_SYMPTOMS: readonly unknown[] = ["BREATHING", "CHEST_HEART", "STROKE_SEIZURE"];
+
+/** TF-88: ระดับขั้นต่ำตามคำตอบเฉพาะประเภทเหตุ (null = ไม่มีกติกาตรง) */
+function incidentFloor(input: TriageInput): Urgency | null {
+  const d = input.details;
+  if (!d) return null;
+  switch (input.incidentType) {
+    case IncidentType.ROAD_ACCIDENT:
+      return d.isTrapped === true ? Urgency.RED : null;
+    case IncidentType.ANIMAL:
+      if (d.hasBittenOrStung !== true) return null;
+      return d.animalType === "SNAKE" ? Urgency.RED : Urgency.YELLOW;
+    case IncidentType.WATER_RESCUE:
+      return typeof d.victimsInWater === "number" && d.victimsInWater >= 1 ? Urgency.RED : null;
+    case IncidentType.COLLAPSE:
+      return d.isTrappedUnderDebris === true ? Urgency.RED : null;
+    case IncidentType.FIRE:
+      return d.isTrappedInSmoke === true ? Urgency.RED : null;
+    case IncidentType.MEDICAL:
+      return CRITICAL_SYMPTOMS.includes(d.symptomGroup) ? Urgency.RED : Urgency.YELLOW;
+    default:
+      return null;
+  }
+}
 
 const LEVEL_ORDER: readonly Urgency[] = [Urgency.GREEN, Urgency.YELLOW, Urgency.RED];
 const rank = (level: Urgency) => LEVEL_ORDER.indexOf(level);
@@ -109,6 +178,10 @@ function applyTable(input: TriageInput, isFlood: boolean): TriageResult {
 
   if (input.dangerSigns.length > 0) {
     return { level: Urgency.RED, reasons: [TriageReason.DANGER_SIGN] };
+  }
+  const floor = incidentFloor(input);
+  if (floor === Urgency.RED) {
+    return { level: Urgency.RED, reasons: [TriageReason.INCIDENT_CRITICAL] };
   }
   if (isFlood && input.waterLevel === WaterLevel.ROOF) {
     return { level: Urgency.RED, reasons: [TriageReason.WATER_ROOF] };
@@ -131,11 +204,15 @@ function applyTable(input: TriageInput, isFlood: boolean): TriageResult {
   ) {
     yellow.push(TriageReason.VULNERABLE_PEOPLE);
   }
-  if (input.needs.some((need) => !SUPPLY_NEEDS.includes(need))) {
+  if (input.needs.some((need) => !NON_URGENT_NEEDS.includes(need))) {
     yellow.push(TriageReason.NEEDS_RESCUE);
   }
+  if (floor === Urgency.YELLOW) yellow.push(TriageReason.INCIDENT_NEEDS_CARE);
   if (yellow.length > 0) return { level: Urgency.YELLOW, reasons: yellow };
 
+  if (input.needs.includes(Need.ANIMAL_RESPONSE)) {
+    return { level: Urgency.GREEN, reasons: [TriageReason.ANIMAL_REMOVAL_ONLY] };
+  }
   return { level: Urgency.GREEN, reasons: [TriageReason.SUPPLIES_ONLY] };
 }
 

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { handleReporterCase, type ReporterRpcClient } from "../server/reporter-case";
 
@@ -183,5 +185,70 @@ describe("TF-14 reporter mutations", () => {
     const result = await call(client(null, "SOS29"));
     expect(result.status).toBe(429);
     expect(result.headers["Retry-After"]).toBe("900");
+  });
+
+  it("TF-88: งูกัดที่แดงจากคำตอบเฉพาะประเภทเหตุ ยังแดงหลังผู้แจ้งแก้จำนวนคน", async () => {
+    const rpc = vi.fn(async (_fn, { p_action }) => ({
+      data:
+        p_action === "score_context"
+          ? {
+              urgency: "RED",
+              createdAt: new Date().toISOString(),
+              incidentType: "ANIMAL",
+              canSelfEvacuate: true,
+              dangerSigns: [],
+              hasDisabled: false,
+              hasInjured: true,
+              needs: ["ANIMAL_RESPONSE"],
+              overridden: false,
+              details: { animalType: "SNAKE", isInsideHome: true, canSelfEvacuate: true },
+              sensitiveDetails: { hasBittenOrStung: true },
+            }
+          : { version: 2 },
+      error: null,
+    }));
+    const db = { rpc } as unknown as ReporterRpcClient;
+    const result = await call(db, { ...update, waterLevel: null, bedridden: 0 });
+    expect(result.status).toBe(200);
+    expect(rpc).toHaveBeenNthCalledWith(
+      2,
+      "reporter_case_verified",
+      expect.objectContaining({
+        p_payload: expect.objectContaining({
+          urgency: "RED",
+          systemUrgency: "RED",
+          triageReasons: ["INCIDENT_CRITICAL"],
+        }),
+      }),
+    );
+    // คำตอบเฉพาะประเภทเหตุใช้คำนวณบน server เท่านั้น ไม่ส่งกลับในคำตอบ
+    expect(JSON.stringify(result.body)).not.toMatch(/hasBittenOrStung|animalType|sensitiveDetails/);
+  });
+  it("TF-88: ขอ score_context จากเบราว์เซอร์ไม่ได้ (ไม่ใช่ action ที่ยอมรับ)", async () => {
+    const db = client();
+    const result = await call(db, { action: "score_context", version: 1 });
+    expect(result.status).toBe(400);
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+  it("TF-88: ถ้าฐานข้อมูลคืนผลแบบ score_context มาในคำตอบสุดท้าย ไม่ส่งต่อให้เบราว์เซอร์", async () => {
+    const leaked = {
+      urgency: "RED",
+      incidentType: "MEDICAL",
+      details: { patientCount: 1 },
+      sensitiveDetails: { symptomGroup: "BREATHING" },
+    };
+    const result = await call(client(leaked), undefined);
+    expect(result.status).toBe(500);
+    expect(JSON.stringify(result.body)).not.toMatch(/symptomGroup|BREATHING|sensitiveDetails/);
+  });
+  it("TF-88: มีแค่ reporter-case.ts ที่เรียก RPC ของผู้แจ้ง (ไม่มี API อื่นส่ง score_context ถึงเบราว์เซอร์)", () => {
+    const src = path.join(process.cwd(), "src");
+    const callers = (readdirSync(src, { recursive: true }) as string[])
+      .filter((file) => /\.(ts|tsx)$/.test(file) && !file.includes("__tests__"))
+      .filter((file) =>
+        /["'`]reporter_case(_verified)?["'`]/.test(readFileSync(path.join(src, file), "utf8")),
+      )
+      .map((file) => file.split(path.sep).join("/"));
+    expect(callers).toEqual(["features/sos/server/reporter-case.ts"]);
   });
 });
