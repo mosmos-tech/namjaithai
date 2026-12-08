@@ -1,7 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { Need, Urgency, WaterLevel } from "../enums";
 import { IncidentType, INCIDENT_REGISTRY } from "../incidents";
-import { computeTriage, TriageReason, triageReasonLabel, type TriageInput } from "../triage";
+import {
+  computeTriage,
+  TriageReason,
+  triageReasonLabel,
+  triageReasonLabelEn,
+  triageReasonLabels,
+  type TriageInput,
+} from "../triage";
 
 // เคสตั้งต้น = เขียว: ออกเองได้ ไม่มีคนเจ็บ ระดับน้ำข้อเท้า–เข่า ต้องการแค่น้ำดื่ม
 const base = (overrides: Partial<TriageInput> = {}): TriageInput => ({
@@ -203,5 +210,287 @@ describe("triageReasonLabel", () => {
       expect(label.trim()).not.toBe("");
       expect(label).not.toMatch(/หมดสติ|หายใจ|เลือด|หน้าอก/);
     }
+  });
+});
+
+// ── TF-88 กติกาตามประเภทเหตุ ───────────────────────────────────────────────
+// เคสตั้งต้นที่ไม่ใช่น้ำท่วม: ไม่มีระดับน้ำ ออกเองได้ ไม่มีคนเจ็บ ไม่เลือกความต้องการ
+const other = (
+  incidentType: IncidentType,
+  details: Record<string, unknown>,
+  overrides: Partial<TriageInput> = {},
+): TriageInput => base({ incidentType, waterLevel: undefined, needs: [], details, ...overrides });
+
+describe("computeTriage — TF-88 แดงตามประเภทเหตุ (ไม่ต้องติ๊กสัญญาณอันตราย)", () => {
+  it.each<[string, IncidentType, Record<string, unknown>]>([
+    ["รถชน มีคนติดค้าง", IncidentType.ROAD_ACCIDENT, { isTrapped: true, injuredCount: 0 }],
+    ["งูกัด", IncidentType.ANIMAL, { animalType: "SNAKE", hasBittenOrStung: true }],
+    ["คนตกน้ำ 1 คน", IncidentType.WATER_RESCUE, { victimsInWater: 1, isFloatingVisible: true }],
+    ["ติดใต้ซากอาคาร", IncidentType.COLLAPSE, { isTrappedUnderDebris: true }],
+    ["ติดในควันไฟ", IncidentType.FIRE, { isTrappedInSmoke: true }],
+    ["หายใจลำบาก", IncidentType.MEDICAL, { symptomGroup: "BREATHING" }],
+    ["เจ็บหน้าอก / หัวใจ", IncidentType.MEDICAL, { symptomGroup: "CHEST_HEART" }],
+    ["อ่อนแรง / ชัก / ซึม", IncidentType.MEDICAL, { symptomGroup: "STROKE_SEIZURE" }],
+  ])("%s → แดง (INCIDENT_CRITICAL)", (_name, type, details) => {
+    const r = computeTriage(other(type, details));
+    expect(r).toEqual({ level: Urgency.RED, reasons: [TriageReason.INCIDENT_CRITICAL] });
+  });
+
+  it.each<[string, IncidentType, Record<string, unknown>]>([
+    ["รถชน ไม่มีคนติดค้าง", IncidentType.ROAD_ACCIDENT, { isTrapped: false }],
+    ["ตึกถล่ม ไม่มีคนติดใต้ซาก", IncidentType.COLLAPSE, { isTrappedUnderDebris: false }],
+    ["ไฟไหม้ ไม่มีคนติดในควัน", IncidentType.FIRE, { isTrappedInSmoke: false }],
+    [
+      "งูเข้าบ้าน ไม่มีใครถูกกัด",
+      IncidentType.ANIMAL,
+      { animalType: "SNAKE", hasBittenOrStung: false },
+    ],
+  ])("%s → กติกาใหม่ไม่ยกระดับ", (_name, type, details) => {
+    expect(computeTriage(other(type, details)).level).toBe(Urgency.GREEN);
+  });
+
+  it('ค่าที่ไม่ใช่ true จริง (เช่น สตริง "true") ไม่นับ', () => {
+    const r = computeTriage(other(IncidentType.ROAD_ACCIDENT, { isTrapped: "true" }));
+    expect(r.level).toBe(Urgency.GREEN);
+  });
+});
+
+describe("computeTriage — TF-88 อย่างน้อยเหลืองตามประเภทเหตุ", () => {
+  it.each(["INJURY_BLEEDING", "OTHER_SYMPTOM", undefined])(
+    "อาการทางการแพทย์อื่น (%s) → เหลือง",
+    (symptomGroup) => {
+      const r = computeTriage(other(IncidentType.MEDICAL, { symptomGroup, patientCount: 1 }));
+      expect(r).toEqual({ level: Urgency.YELLOW, reasons: [TriageReason.INCIDENT_NEEDS_CARE] });
+    },
+  );
+
+  it.each(["MONITOR_LIZARD", "CROCODILE", "WASPS_BEES", "OTHER_ANIMAL"])(
+    "ถูก %s กัด/ต่อย (ไม่ใช่งู) → เหลือง",
+    (animalType) => {
+      const r = computeTriage(other(IncidentType.ANIMAL, { animalType, hasBittenOrStung: true }));
+      expect(r).toEqual({ level: Urgency.YELLOW, reasons: [TriageReason.INCIDENT_NEEDS_CARE] });
+    },
+  );
+});
+
+describe("computeTriage — TF-88 ทีมจัดการสัตว์ไม่ทำให้ได้เหลือง", () => {
+  it("ต้องการแค่ทีมจัดการสัตว์ → เขียว ANIMAL_REMOVAL_ONLY", () => {
+    const r = computeTriage(
+      other(
+        IncidentType.ANIMAL,
+        { animalType: "SNAKE", hasBittenOrStung: false },
+        {
+          needs: [Need.ANIMAL_RESPONSE],
+        },
+      ),
+    );
+    expect(r).toEqual({ level: Urgency.GREEN, reasons: [TriageReason.ANIMAL_REMOVAL_ONLY] });
+  });
+
+  it("ทีมจัดการสัตว์ + รถพยาบาล → ยังเหลืองจากรถพยาบาล", () => {
+    const r = computeTriage(
+      other(
+        IncidentType.ANIMAL,
+        { animalType: "SNAKE", hasBittenOrStung: false },
+        {
+          needs: [Need.ANIMAL_RESPONSE, Need.AMBULANCE],
+        },
+      ),
+    );
+    expect(r).toEqual({ level: Urgency.YELLOW, reasons: [TriageReason.NEEDS_RESCUE] });
+  });
+});
+
+describe("computeTriage — TF-88 ตัวอย่างตามการ์ด", () => {
+  // hasInjured ตั้งแบบเดียวกับ create-case: ถูกกัด/ต่อย หรือ injuredCount > 0 = มีคนเจ็บ
+  const snakeHome = { animalType: "SNAKE", isInsideHome: true };
+  const cases: [string, TriageInput, Urgency][] = [
+    [
+      "งูเข้าบ้าน ไม่มีใครถูกกัด",
+      other(
+        IncidentType.ANIMAL,
+        { ...snakeHome, hasBittenOrStung: false },
+        {
+          needs: [Need.ANIMAL_RESPONSE],
+        },
+      ),
+      Urgency.GREEN,
+    ],
+    [
+      "งูเข้าบ้าน มีผู้สูงอายุ",
+      other(
+        IncidentType.ANIMAL,
+        { ...snakeHome, hasBittenOrStung: false },
+        {
+          needs: [Need.ANIMAL_RESPONSE],
+          elderly: 1,
+        },
+      ),
+      Urgency.YELLOW,
+    ],
+    [
+      "งูกัด ไม่มีอาการ",
+      other(
+        IncidentType.ANIMAL,
+        { ...snakeHome, hasBittenOrStung: true },
+        {
+          needs: [Need.ANIMAL_RESPONSE],
+          hasInjured: true,
+        },
+      ),
+      Urgency.RED,
+    ],
+    [
+      "ตะกวดกัดขา",
+      other(
+        IncidentType.ANIMAL,
+        { animalType: "MONITOR_LIZARD", hasBittenOrStung: true },
+        {
+          needs: [Need.ANIMAL_RESPONSE],
+          hasInjured: true,
+        },
+      ),
+      Urgency.YELLOW,
+    ],
+    [
+      "ต่อต่อยแล้วหายใจลำบาก (ติ๊กสัญญาณอันตราย)",
+      other(
+        IncidentType.ANIMAL,
+        { animalType: "WASPS_BEES", hasBittenOrStung: true },
+        {
+          dangerSigns: ["VENOMOUS_BITE"],
+          hasInjured: true,
+        },
+      ),
+      Urgency.RED,
+    ],
+    [
+      "รถชน ไม่มีคนเจ็บ",
+      other(IncidentType.ROAD_ACCIDENT, {
+        vehicleTypes: ["CAR"],
+        isTrapped: false,
+        injuredCount: 0,
+      }),
+      Urgency.GREEN,
+    ],
+    [
+      "รถชน มีคนเจ็บ",
+      other(
+        IncidentType.ROAD_ACCIDENT,
+        { vehicleTypes: ["CAR"], isTrapped: false, injuredCount: 2 },
+        { hasInjured: true },
+      ),
+      Urgency.YELLOW,
+    ],
+    [
+      "รถชน ติดค้าง ไม่ติ๊กสัญญาณอันตราย",
+      other(IncidentType.ROAD_ACCIDENT, {
+        vehicleTypes: ["CAR"],
+        isTrapped: true,
+        injuredCount: 0,
+      }),
+      Urgency.RED,
+    ],
+  ];
+  it.each(cases)("%s", (_name, input, expected) => {
+    expect(computeTriage(input).level).toBe(expected);
+  });
+});
+
+describe("computeTriage — TF-88 ยกระดับขึ้นอย่างเดียว ไม่ดึงลง", () => {
+  it("อาการอื่น (เหลือง) แต่ติ๊กสัญญาณอันตราย → ยังแดง", () => {
+    const r = computeTriage(
+      other(
+        IncidentType.MEDICAL,
+        { symptomGroup: "OTHER_SYMPTOM" },
+        { dangerSigns: ["UNCONSCIOUS"] },
+      ),
+    );
+    expect(r).toEqual({ level: Urgency.RED, reasons: [TriageReason.DANGER_SIGN] });
+  });
+
+  it("อาการอื่น + ออกเองไม่ได้ → เหลือง พร้อมทั้งสองเหตุผล", () => {
+    const r = computeTriage(
+      other(IncidentType.MEDICAL, { symptomGroup: "OTHER_SYMPTOM" }, { canSelfEvacuate: false }),
+    );
+    expect(r.level).toBe(Urgency.YELLOW);
+    expect(r.reasons).toEqual([
+      TriageReason.CANNOT_SELF_EVACUATE,
+      TriageReason.INCIDENT_NEEDS_CARE,
+    ]);
+  });
+
+  it("ประเภท OTHER ไม่มีกติกาตามประเภทเหตุ", () => {
+    expect(computeTriage(other(IncidentType.OTHER, { description: "x" })).level).toBe(
+      Urgency.GREEN,
+    );
+  });
+});
+
+describe("computeTriage — TF-88 เคสน้ำท่วมได้ผลเหมือนเดิมเมื่อส่ง details มา", () => {
+  const floodInputs: Partial<TriageInput>[] = [
+    {},
+    { waterLevel: WaterLevel.ROOF },
+    { waterLevel: WaterLevel.WAIST_CHEST, canSelfEvacuate: false },
+    { waterLevel: undefined },
+    { canSelfEvacuate: false, hasDisabled: true },
+    { bedridden: 1, waterLevel: WaterLevel.FIRST_FLOOR },
+    { needs: [Need.EVACUATION_BOAT] },
+    { needs: [Need.ANIMAL_RESPONSE] },
+    { dangerSigns: ["UNCONSCIOUS"] },
+  ];
+  it.each(floodInputs)("%j", (patch) => {
+    const without = computeTriage(base(patch));
+    // details ของประเภทอื่นที่บังเอิญติดมา (เช่น isTrapped) ไม่มีผลกับน้ำท่วม
+    const withDetails = computeTriage(
+      base({
+        ...patch,
+        details: { waterLevel: patch.waterLevel, isTrapped: true, symptomGroup: "BREATHING" },
+      }),
+    );
+    expect(withDetails).toEqual(without);
+  });
+});
+
+describe("TF-88 สัญญาณอันตราย BITE_HEAD_NECK_CHEST", () => {
+  it("อยู่ในทะเบียนเหตุ ANIMAL พร้อมข้อความ 2 ภาษาและแหล่งอ้างอิง CBD", () => {
+    const sign = INCIDENT_REGISTRY[IncidentType.ANIMAL].dangerSigns.find(
+      (s) => s.key === "BITE_HEAD_NECK_CHEST",
+    );
+    expect(sign).toMatchObject({
+      label: { th: "ถูกกัดที่หน้า คอ หรือหน้าอก", en: "Bitten on the face, neck or chest" },
+      source: "https://tcep.or.th/sites/default/files/dispatch_final_.pdf",
+    });
+  });
+
+  it("ติ๊กแล้วได้แดง", () => {
+    const r = computeTriage(
+      other(
+        IncidentType.ANIMAL,
+        { animalType: "MONITOR_LIZARD", hasBittenOrStung: true },
+        {
+          dangerSigns: ["BITE_HEAD_NECK_CHEST"],
+        },
+      ),
+    );
+    expect(r).toEqual({ level: Urgency.RED, reasons: [TriageReason.DANGER_SIGN] });
+  });
+});
+
+describe("triageReasonLabelEn (TF-88)", () => {
+  it("ทุกเหตุผลมีข้อความภาษาอังกฤษ และไม่บอกรายละเอียดสุขภาพรายคน", () => {
+    for (const code of Object.values(TriageReason)) {
+      const label = triageReasonLabelEn[code];
+      expect(label.trim()).not.toBe("");
+      expect(label).not.toMatch(/unconscious|breathing|bleeding|chest pain|stroke|seizure/i);
+    }
+  });
+
+  it("เหตุผลใหม่ใช้ข้อความตามการ์ด", () => {
+    expect(triageReasonLabel[TriageReason.INCIDENT_CRITICAL]).toBe(
+      "เหตุที่ต้องช่วยด่วนตามประเภทเหตุ (ติดค้าง / งูกัด / คนในน้ำ / อาการรุนแรง)",
+    );
+    expect(triageReasonLabels("en")).toBe(triageReasonLabelEn);
+    expect(triageReasonLabels()).toBe(triageReasonLabel);
   });
 });

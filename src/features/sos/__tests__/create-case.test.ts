@@ -6,6 +6,8 @@ import {
   type SosCaseRpcClient,
   type CreateSosCaseRpcRow,
 } from "../server/create-case";
+import { smsCaseBody } from "../../sms/inbound";
+import { parseSmsSos } from "../../../lib/domain/sms-sos";
 import { Urgency, WaterLevel, Need, CaseStatus, IncidentType } from "../../../lib/domain";
 
 const validPayload = {
@@ -222,6 +224,68 @@ describe("handleCreateSosCase (TF-12)", () => {
     expect(result.headers["Retry-After"]).toBe("1800");
     expect(result.body.retryAfterSeconds).toBe(1800);
     expect(result.body.error).toContain("1669");
+  });
+});
+
+describe("handleCreateSosCase — TF-88 ใช้คำตอบเฉพาะประเภทเหตุคำนวณระดับ", () => {
+  async function send(body: Record<string, unknown>) {
+    const { supabase, rpc } = createInMemoryRpcMock();
+    const result = await handleCreateSosCase({
+      rawBody: body,
+      headers: new Headers({ "Idempotency-Key": `idem-tf88-${Math.random()}` }),
+      supabase,
+    });
+    return { result, payload: rpc.mock.calls[0]?.[1].p_payload };
+  }
+  const { waterLevel: _w, ...nonFlood } = validPayload;
+  void _w;
+  // ออกเองได้ ไม่มีกลุ่มเปราะบาง ไม่ติ๊กสัญญาณอันตราย — ระดับมาจากคำตอบเฉพาะประเภทเหตุเท่านั้น
+  const calm = { ...nonFlood, canSelfEvacuate: true, elderly: 0, bedridden: 0, pets: 0 };
+
+  it("งูกัด ไม่มีอาการ: แดง INCIDENT_CRITICAL จาก hasBittenOrStung ใน sensitive", async () => {
+    const { result, payload } = await send({
+      ...calm,
+      incidentType: IncidentType.ANIMAL,
+      needs: [Need.ANIMAL_RESPONSE],
+      details: { animalType: "SNAKE", isInsideHome: true, hasBittenOrStung: true },
+    });
+    expect(result.status).toBe(201);
+    expect(payload?.urgency).toBe(Urgency.RED);
+    expect(payload?.triageReasons).toEqual(["INCIDENT_CRITICAL"]);
+    // ข้อมูลสุขภาพยังแยกไป sensitive เหมือนเดิม
+    expect(payload?.details).not.toHaveProperty("hasBittenOrStung");
+    expect(payload?.sensitive).toMatchObject({ hasBittenOrStung: true });
+  });
+
+  it("รถชน มีคนติดค้าง ไม่ติ๊กสัญญาณอันตราย: แดง", async () => {
+    const { payload } = await send({
+      ...calm,
+      incidentType: IncidentType.ROAD_ACCIDENT,
+      needs: [],
+      details: { vehicleTypes: ["CAR"], isTrapped: true, injuredCount: 0 },
+    });
+    expect(payload?.urgency).toBe(Urgency.RED);
+    expect(payload?.triageReasons).toEqual(["INCIDENT_CRITICAL"]);
+  });
+
+  it("SMS น้ำท่วม (ไม่มี details) ได้ระดับและเหตุผลเหมือนก่อน TF-88", async () => {
+    const parsed = parseSmsSos("SOS FLOOD 13.75,100.50 P3 E1 WAIST_CHEST");
+    if (!parsed.ok) throw new Error(parsed.reason);
+    const { payload } = await send(smsCaseBody(parsed.data, "0812345678"));
+    // ออกเองไม่ได้ (SMS ถือว่าติดอยู่) + น้ำเอว–อก = แดง WATER_CHEST_TRAPPED ตามตาราง TF-55
+    expect(payload?.urgency).toBe(Urgency.RED);
+    expect(payload?.triageReasons).toEqual(["WATER_CHEST_TRAPPED"]);
+  });
+
+  it("งูเข้าบ้าน ไม่มีใครถูกกัด ต้องการแค่ทีมจัดการสัตว์: เขียว", async () => {
+    const { payload } = await send({
+      ...calm,
+      incidentType: IncidentType.ANIMAL,
+      needs: [Need.ANIMAL_RESPONSE],
+      details: { animalType: "SNAKE", isInsideHome: true, hasBittenOrStung: false },
+    });
+    expect(payload?.urgency).toBe(Urgency.GREEN);
+    expect(payload?.triageReasons).toEqual(["ANIMAL_REMOVAL_ONLY"]);
   });
 });
 

@@ -50,6 +50,12 @@ export const animal: IncidentDefinition = {
       label: { th: "ถูกสัตว์มีพิษกัด/ต่อย และมีอาการแน่นหน้าอก หายใจลำบาก หรือบวมเฉียบพลัน", en: "Bitten or stung by a venomous animal with chest tightness, difficulty breathing, or sudden swelling" },
       source: ANIMAL_OFFICIAL_SOURCE,
     },
+    {
+      // TF-88: CBD กพฉ. 2556 หมวด 3 สัตว์กัด (เหตุผลดู docs/triage-evidence.md)
+      key: "BITE_HEAD_NECK_CHEST",
+      label: { th: "ถูกกัดที่หน้า คอ หรือหน้าอก", en: "Bitten on the face, neck or chest" },
+      source: "https://tcep.or.th/sites/default/files/dispatch_final_.pdf",
+    },
   ],
   needs: [Need.ANIMAL_RESPONSE, Need.AMBULANCE, Need.MEDICINE, Need.OTHER],
   waitingAdvice: [

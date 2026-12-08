@@ -344,6 +344,8 @@ export async function handleCreateSosCase(params: {
     hasDisabled,
     hasInjured: effectiveHasInjured,
     needs: answers.needs,
+    // TF-88: คำตอบเฉพาะประเภทเหตุ (รวมข้อมูลสุขภาพ) ใช้คำนวณอย่างเดียว ไม่ลง cases.details
+    details: { ...detailsCheck.publicDetails, ...detailsCheck.sensitiveDetails },
   });
 
   const sensitivePayload: NonNullable<CreateSosCasePayload["sensitive"]> = {

@@ -174,6 +174,7 @@
 | สัญญาณอันตราย `SEVERE_BLEEDING` | มีคนเลือดออกมาก | Someone is bleeding heavily |
 | สัญญาณอันตราย `CHEST_PAIN` | มีคนเจ็บหน้าอก | Someone has chest pain |
 | สัญญาณอันตราย `VENOMOUS_BITE` | ถูกสัตว์มีพิษกัด/ต่อย และมีอาการแน่นหน้าอก หายใจลำบาก หรือบวมเฉียบพลัน | Bitten or stung by a venomous animal with chest tightness, difficulty breathing, or sudden swelling |
+| สัญญาณอันตราย `BITE_HEAD_NECK_CHEST` (TF-88) | ถูกกัดที่หน้า คอ หรือหน้าอก | Bitten on the face, neck or chest |
 | คำแนะนำระหว่างรอ 1 ([ที่มา](https://ddc.moph.go.th/odpc3/news.php?deptcode=odpc3&news=29303)) | ถอยห่างจากสัตว์ ไม่พยายามจับหรือตีด้วยตนเอง และคอยสังเกตตำแหน่งจากระยะปลอดภัย | Move away from the animal. Do not try to catch or hit it yourself, and keep watching where it is from a safe distance. |
 | คำแนะนำระหว่างรอ 2 ([ที่มา](https://ddc.moph.go.th/odpc3/news.php?deptcode=odpc3&news=29303)) | หากถูกงูกัด ให้ล้างแผลด้วยน้ำสะอาด ดามอวัยวะให้อยู่นิ่งระดับต่ำกว่าหัวใจ ห้ามขันชะเนาะและห้ามกรีดแผล | If bitten by a snake, wash the wound with clean water and splint the limb so it stays still below heart level. Do not apply a tourniquet and do not cut the wound. |
 | คำแนะนำระหว่างรอ 3 ([ที่มา](https://ddc.moph.go.th/odpc3/news.php?deptcode=odpc3&news=29303)) | จดจำลักษณะ สี หรือถ่ายภาพสัตว์จากระยะปลอดภัยเพื่อช่วยแพทย์ในการเลือกเซรุ่มแก้พิษ | Remember the animal's appearance and color, or photograph it from a safe distance, to help doctors choose the right antivenom. |
