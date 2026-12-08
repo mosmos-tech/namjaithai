@@ -64,8 +64,14 @@ export async function answerDangerQuestions(
     .click();
 }
 
-// ขั้นที่ 1 → 2 (ไม่เลือกประเภท = น้ำท่วม)
+// ขั้นที่ 1 → 2 เลือกน้ำท่วมหากการทดสอบยังไม่ได้เลือกประเภทอื่น
 export async function goToStep2(page: Page) {
+  if (
+    (await page.getByTestId("incident-type-grid").getByRole("radio", { checked: true }).count()) ===
+    0
+  ) {
+    await page.getByTestId("incident-type-FLOOD").click();
+  }
   await nextButton(page).click();
   await expectStep(page, 2);
 }
@@ -120,4 +126,14 @@ export async function goToStep5(page: Page) {
   await expectStep(page, 4);
   await nextButton(page).click();
   await expectStep(page, 5);
+}
+
+/**
+ * TF-80: ส่งสำเร็จแล้วระบบพาไปหน้ารหัสเคสใหญ่เอง (/sos/sent หรือ /en/sos/sent) — คืนรหัสเคส
+ */
+export async function expectSentCase(page: Page, code?: string): Promise<string> {
+  await expect(page).toHaveURL(/\/sos\/sent$/, { timeout: 20_000 });
+  const sentCode = page.getByTestId("sent-case-code");
+  await expect(sentCode).toHaveText(code ?? /^FL-\d{4}-\d{4,}$/);
+  return (await sentCode.textContent())!.trim();
 }

@@ -4,12 +4,14 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { rememberSentCase } from "../sent-case";
+import { rememberSentCase, sentPageAvailability, type SentCase } from "../sent-case";
+import { SentCaseCard } from "./SentCaseView";
 import { saveOfflineSos } from "../offline-queue-core";
 import { WaitingAdvice } from "./WaitingAdvice";
 import { DuplicateCasePrompt } from "./DuplicateCasePrompt";
 import {
   IncidentType,
+  UNIVERSAL_DANGER_SIGNS,
   Need,
   trackPath,
   type DuplicateMatchReason,
@@ -56,7 +58,7 @@ import { HydrationPending } from "../../../components/public/HydrationPending";
 import { Step1Incident } from "./Step1Incident";
 import { Step2Details, type PeopleGroupKey } from "./Step2Details";
 import { Step3Location } from "./Step3Location";
-import { Step4Needs } from "./Step4Needs";
+import { Step4Needs, getNeedOptionsForIncident } from "./Step4Needs";
 import { Step5Contact } from "./Step5Contact";
 import { useI18n } from "../../../lib/i18n/I18nProvider";
 import { LanguageSwitch } from "../../../components/public/LanguageSwitch";
@@ -118,6 +120,7 @@ export function SosWizard() {
 
   // สถานะตรวจข้อมูลขั้นที่ 4
   const [step4Attempted, setStep4Attempted] = useState(false);
+  const [retainedLegacyNeeds, setRetainedLegacyNeeds] = useState<Partial<Record<IncidentType, Need[]>>>({});
   const [step4Errors, setStep4Errors] = useState<Step4ValidationErrors>({
     missingSummary: [],
   });
@@ -144,6 +147,51 @@ export function SosWizard() {
     null,
   );
   const router = useRouter();
+  // TF-80: ส่งสำเร็จแล้วแต่เปิดหน้า /sos/sent ไม่ได้ (เน็ตหลุด) — แสดงรหัสเคสใหญ่บนหน้านี้แทน
+  const [sentFallback, setSentFallback] = useState<SentCase | null>(null);
+
+  async function openSentPage(sent: SentCase) {
+    const path = localePath("/sos/sent", locale);
+    const availability = await sentPageAvailability(path);
+    if (availability === "network") router.replace(path);
+    else if (availability === "cache") window.location.replace(path);
+    else setSentFallback(sent);
+  }
+  const [restoredDraft, setRestoredDraft] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const restored = Boolean(getSosDraftSnapshot().updatedAt);
+    void Promise.resolve().then(() => {
+      if (active) setRestoredDraft(restored);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Only a fresh network response proves a saved incident has been disabled.
+  useEffect(() => {
+    if (enabledIncidents.source !== "network") return;
+    const current = getSosDraftSnapshot();
+    if (!current.incidentType || enabledIncidents.types.includes(current.incidentType)) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("type")) {
+      url.searchParams.delete("type");
+      window.history.replaceState(window.history.state, "", url);
+    }
+    saveSosDraft({
+      ...current,
+      currentStep: 1,
+      incidentType: undefined,
+      details: {},
+      waterLevel: undefined,
+      dangerSigns: current.dangerSigns?.filter((key) =>
+        UNIVERSAL_DANGER_SIGNS.some((sign) => sign.key === key),
+      ),
+      hasInjured: false,
+    });
+  }, [enabledIncidents, draft.incidentType]);
 
   useEffect(() => {
     return () => {
@@ -188,7 +236,6 @@ export function SosWizard() {
 
     updateDraft((prev) => ({
       ...prev,
-      incidentType: prev.incidentType ?? IncidentType.FLOOD,
       atScene: true,
       currentStep: 2,
     }));
@@ -318,6 +365,13 @@ export function SosWizard() {
   // ── ขั้นที่ 4: สิ่งที่ต้องการ ──────────────────────────────────────────────
   function handleToggleNeed(need: Need) {
     const exists = draft.needs.includes(need);
+    const incidentType = draft.incidentType ?? IncidentType.FLOOD;
+    if (exists && !getNeedOptionsForIncident(incidentType).some((option) => option.value === need)) {
+      setRetainedLegacyNeeds((previous) => ({
+        ...previous,
+        [incidentType]: Array.from(new Set([...(previous[incidentType] ?? []), need])),
+      }));
+    }
     const nextNeeds = exists ? draft.needs.filter((item) => item !== need) : [...draft.needs, need];
 
     const next = updateDraft((prev) => ({
@@ -490,6 +544,7 @@ export function SosWizard() {
               : undefined,
           );
           clearSosDraft();
+          setRetainedLegacyNeeds({});
           window.dispatchEvent(
             new CustomEvent("sos-queued", { detail: { skipImmediateRetry: true } }),
           );
@@ -516,18 +571,23 @@ export function SosWizard() {
       }
 
       if (result.status === "submitted" || result.status === "supplemented") {
+        setRetainedLegacyNeeds({});
         const incidentType = draft.incidentType ?? IncidentType.FLOOD;
         setSubmittedType(incidentType);
         // TF-74: รายงานเพิ่มเติม (เครื่องอื่นของเบอร์เดิม) ไม่มีรหัสเคส/ลิงก์ติดตาม
         if (result.status === "submitted" && result.caseCode && result.trackingToken) {
-          rememberSentCase({
+          const sent: SentCase = {
             caseCode: result.caseCode,
             trackingToken: result.trackingToken,
             confirmationToken: result.confirmationToken,
             phoneLast4: draft.phone.replace(/\D/g, "").slice(-4),
             incidentType,
-          });
+            ...(result.photoWarning ? { photoWarning: result.photoWarning } : {}),
+          };
+          rememberSentCase(sent);
           setHasSentDetails(true);
+          // TF-80: พาไปหน้ารหัสเคสใหญ่ทันที (ไม่ต้องกดลิงก์เล็กเอง)
+          void openSentPage(sent);
         } else setHasSentDetails(false);
         setStep1Attempted(false);
         setStep1Errors({ missingSummary: [] });
@@ -612,6 +672,8 @@ export function SosWizard() {
       ? () => handleGoToStep((draft.currentStep - 1) as SosStepNumber)
       : undefined;
 
+  if (sentFallback) return <SentCaseCard sent={sentFallback} />;
+
   return (
     <div className="lg:mx-auto lg:flex lg:max-w-[1200px] lg:items-start lg:gap-10 lg:px-10 lg:pt-14 lg:pb-24">
       <SosStepperCard
@@ -634,6 +696,22 @@ export function SosWizard() {
             <LanguageSwitch locale={locale} path="/request" label={t.common.languageSwitchLabel} />
           </div>
           {!hydrated && <HydrationPending emergencyHelp />}
+          {hydrated && restoredDraft && draft.updatedAt && !submitSuccessMessage && (
+            <div role="status" className="flex flex-wrap items-center gap-2 text-base">
+              <span>{t.wizard.draftRestored}</span>
+              <button
+                type="button"
+                className="font-semibold underline"
+                onClick={() => {
+                  clearSosDraft();
+                  setRetainedLegacyNeeds({});
+                  setRestoredDraft(false);
+                }}
+              >
+                {t.wizard.startFresh}
+              </button>
+            </div>
+          )}
 
           {/* กล่องแจ้งผลส่งคำขอสำเร็จ (แสดงหลังล้างร่างกลับเป็นขั้นที่ 1 แล้ว) */}
           {hydrated && submitSuccessMessage && draft.currentStep !== 5 && (
@@ -712,6 +790,7 @@ export function SosWizard() {
             <Step4Needs
               incidentType={draft.incidentType ?? IncidentType.FLOOD}
               needs={draft.needs}
+              retainedLegacyNeeds={retainedLegacyNeeds[draft.incidentType ?? IncidentType.FLOOD]}
               otherDetail={draft.otherDetail}
               errors={step4Errors}
               onToggleNeed={handleToggleNeed}
@@ -721,61 +800,63 @@ export function SosWizard() {
             />
           )}
 
-          {hydrated && draft.currentStep === 5 && (() => {
-            const slowSms = buildSosSmsLink(
-              {
-                incidentType: draft.incidentType,
-                waterLevel: draft.waterLevel,
-                lat: draft.lat,
-                lng: draft.lng,
-                phone: draft.phone,
-                landmark: draft.landmark,
-                adults: draft.adults,
-                elderly: draft.elderly,
-                bedridden: draft.bedridden,
-                children: draft.children,
-              },
-              process.env.NEXT_PUBLIC_SMS_GATEWAY_NUMBER ?? "",
-            );
-            return (
-              <Step5Contact
-                name={draft.name}
-                phone={draft.phone}
-                lineId={draft.lineId}
-                notes={draft.notes}
-                photos={draft.photos}
-                consent={draft.consent}
-                healthConsent={draft.healthConsent}
-                onConsentChange={(field, value) => {
-                  const next = updateDraft((prev) => ({ ...prev, [field]: value }));
-                  if (step5Attempted) setStep5Errors(validateStep5Draft(next, t.sos).errors);
-                }}
-                errors={step5Errors}
-                isSubmitting={isSubmitting}
-                isSlowSubmitting={isSlowSubmitting}
-                slowSmsHref={slowSms.href}
-                slowSmsToSystem={slowSms.toSystem}
-                submitError={submitError}
-                submitSuccessMessage={submitSuccessMessage}
-                duplicatePrompt={
-                  duplicatePrompt && (
-                    <DuplicateCasePrompt
-                      matchReason={duplicatePrompt.matchReason}
-                      options={duplicatePrompt.options}
-                      pendingAction={pendingDuplicateAction}
-                      onSelectAction={(action) => void handleStep5Submit(action)}
-                      onCancel={() => setDuplicatePrompt(null)}
-                    />
-                  )
-                }
-                onChangeField={handleChangeContactField}
-                onAddPhoto={handleAddPhoto}
-                onRemovePhoto={handleRemovePhoto}
-                onPrev={() => handleGoToStep(4)}
-                onSubmit={() => void handleStep5Submit()}
-              />
-            );
-          })()}
+          {hydrated &&
+            draft.currentStep === 5 &&
+            (() => {
+              const slowSms = buildSosSmsLink(
+                {
+                  incidentType: draft.incidentType,
+                  waterLevel: draft.waterLevel,
+                  lat: draft.lat,
+                  lng: draft.lng,
+                  phone: draft.phone,
+                  landmark: draft.landmark,
+                  adults: draft.adults,
+                  elderly: draft.elderly,
+                  bedridden: draft.bedridden,
+                  children: draft.children,
+                },
+                process.env.NEXT_PUBLIC_SMS_GATEWAY_NUMBER ?? "",
+              );
+              return (
+                <Step5Contact
+                  name={draft.name}
+                  phone={draft.phone}
+                  lineId={draft.lineId}
+                  notes={draft.notes}
+                  photos={draft.photos}
+                  consent={draft.consent}
+                  healthConsent={draft.healthConsent}
+                  onConsentChange={(field, value) => {
+                    const next = updateDraft((prev) => ({ ...prev, [field]: value }));
+                    if (step5Attempted) setStep5Errors(validateStep5Draft(next, t.sos).errors);
+                  }}
+                  errors={step5Errors}
+                  isSubmitting={isSubmitting}
+                  isSlowSubmitting={isSlowSubmitting}
+                  slowSmsHref={slowSms.href}
+                  slowSmsToSystem={slowSms.toSystem}
+                  submitError={submitError}
+                  submitSuccessMessage={submitSuccessMessage}
+                  duplicatePrompt={
+                    duplicatePrompt && (
+                      <DuplicateCasePrompt
+                        matchReason={duplicatePrompt.matchReason}
+                        options={duplicatePrompt.options}
+                        pendingAction={pendingDuplicateAction}
+                        onSelectAction={(action) => void handleStep5Submit(action)}
+                        onCancel={() => setDuplicatePrompt(null)}
+                      />
+                    )
+                  }
+                  onChangeField={handleChangeContactField}
+                  onAddPhoto={handleAddPhoto}
+                  onRemovePhoto={handleRemovePhoto}
+                  onPrev={() => handleGoToStep(4)}
+                  onSubmit={() => void handleStep5Submit()}
+                />
+              );
+            })()}
         </div>
       </div>
     </div>

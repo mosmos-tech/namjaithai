@@ -1,8 +1,9 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { saveEvidence } from "./helpers/evidence";
 import { gzipSync } from "node:zlib";
 import { goToStep5 } from "./helpers/sos";
 import { adminDb, closeTestCases, randomPhone } from "./helpers/db";
+import { stylesheetPaths, unstyledClasses } from "./helpers/styles";
 
 async function offlineReady(page: Page) {
   await page.goto("/");
@@ -28,6 +29,9 @@ test("เปิดครั้งแรกแล้วปิดเน็ต ย�
   await reopened.goto("/request");
   // TF-66: ขั้น 1 เลือกประเภทเหตุ (ใช้รายการที่จำไว้ในเครื่องตอนออนไลน์)
   await expect(reopened.getByRole("radio", { name: "น้ำท่วม" })).toBeVisible();
+  await expect(
+    reopened.getByRole("navigation").first().locator('a[href="/request"]').first(),
+  ).toHaveAttribute("aria-current", "page");
   await expect
     .poll(() =>
       reopened
@@ -42,6 +46,7 @@ test("เปิดครั้งแรกแล้วปิดเน็ต ย�
     .toBe(true);
   await reopened.screenshot({ path: test.info().outputPath("offline-sos.png"), fullPage: true });
   const next = reopened.getByRole("button", { name: /^ถัดไป/ }).filter({ visible: true });
+  await reopened.getByRole("radio", { name: "น้ำท่วม" }).click();
   await next.click();
   await expect(reopened.getByText("ขั้นที่ 2 จาก 5")).toBeVisible();
   await reopened.getByRole("checkbox", { name: "ไม่มีข้อใดเลย" }).click();
@@ -73,11 +78,47 @@ test("เปิดครั้งแรกแล้วปิดเน็ต ย�
   );
 });
 
+test("TF-85 service worker เก็บ CSS ของหน้าแรก เปิดหน้าแรกตอนออฟไลน์แล้วสไตล์ครบ", async ({
+  page,
+  context,
+}) => {
+  await offlineReady(page);
+  // หน้าแรกใช้ home.css ของตัวเอง (ชื่อไฟล์ต่างจาก CSS ของหน้า App Router) ต้องอยู่ใน cache ด้วย
+  const homeCss = await stylesheetPaths(page);
+  expect(homeCss).toHaveLength(1);
+  expect(await page.evaluate((url) => caches.match(url).then(Boolean), homeCss[0])).toBe(true);
+  const sos = page.getByRole("link", { name: /ไม่ต้องสมัคร/ });
+  const onlineColor = await sos.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+  await context.setOffline(true);
+  const reopened = await context.newPage();
+  await reopened.goto("/");
+  await expect(reopened.getByRole("link", { name: /ไม่ต้องสมัคร/ })).toBeVisible();
+  expect(await stylesheetPaths(reopened)).toEqual(homeCss);
+  expect(await unstyledClasses(reopened)).toEqual([]);
+  expect(
+    await reopened
+      .getByRole("link", { name: /ไม่ต้องสมัคร/ })
+      .evaluate((element) => getComputedStyle(element).backgroundColor),
+  ).toBe(onlineColor);
+  expect(onlineColor).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(reopened.getByRole("link", { name: /1669/ }).first()).toHaveAttribute(
+    "href",
+    "tel:1669",
+  );
+});
+
 test("TF-63 หน้าภาษาอังกฤษ /en/request และ /en/hotlines เปิดได้ตอนออฟไลน์", async ({
   page,
   context,
 }) => {
   await offlineReady(page);
+  await page.goto("/en/request");
+  await expect(
+    page.getByRole("status").filter({
+      hasText: "Offline ready: SOS form, hotlines, and survival guide available offline",
+    }),
+  ).toBeVisible({ timeout: 60_000 });
   await context.setOffline(true);
   const form = await context.newPage();
   await form.goto("/en/request");
@@ -95,6 +136,12 @@ test("TF-63 หน้าภาษาอังกฤษ /en/request และ /en
     "href",
     "tel:1155",
   );
+  const survival = await context.newPage();
+  await survival.goto("/en/survival");
+  await expect(survival.getByRole("heading", { name: "Flood survival guide" })).toBeVisible();
+  const checkbox = survival.getByRole("checkbox").first();
+  await checkbox.check();
+  await expect(checkbox).toBeChecked();
 });
 
 test("TF-46 เปิดหน้าแรกและเลือก SOS ขณะออฟไลน์", async ({ page, context }) => {
@@ -126,7 +173,14 @@ test("ไม่แคชข้อมูลบัญชี เคส หรือ
     return result;
   });
   expect(urls).toEqual(
-    expect.arrayContaining(["/request", "/hotlines", "/survival", "/en/request", "/en/hotlines"]),
+    expect.arrayContaining([
+      "/request",
+      "/hotlines",
+      "/survival",
+      "/en/request",
+      "/en/hotlines",
+      "/en/survival",
+    ]),
   );
   expect(urls.some((url) => /\.(?:woff2?|ttf|otf)$/i.test(url))).toBe(false);
   expect(urls.some((url) => /^(\/en)?\/(api|auth|track|admin|unit|my-cases)(\/|$)/.test(url))).toBe(
@@ -313,13 +367,13 @@ test("TF-15 เก็บคำขอออฟไลน์และส่งร�
   await expect(page.getByRole("heading", { name: "ส่งถึงระบบแล้ว รอทีมกู้ภัยรับเคส" })).toBeVisible(
     { timeout: 30000 },
   );
-  await expect(page.getByText("FL-TEST-1234")).toBeVisible();
+  await expect(page.getByText("FL-TEST-1234", { exact: true })).toBeVisible();
   expect(requests).toBe(1);
   expect(keys).toEqual([queued.id]);
   await expect(page.getByRole("button", { name: /มี 1 คำขอรอส่ง/ })).toHaveCount(0);
   await page.getByRole("link", { name: "ดูรายละเอียดและติดตามเคส" }).click();
   await expect(page).toHaveURL(/\/sos\/sent$/);
-  await expect(page.getByText("FL-TEST-1234")).toBeVisible();
+  await expect(page.getByText("FL-TEST-1234", { exact: true })).toBeVisible();
   const remaining = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("namjaithai-offline-sos");
@@ -648,6 +702,71 @@ test("TF-15 ส่งคิวที่ยินยอมแล้วเข้�
   expect(media.data).toHaveLength(1);
   const stored = await db.storage.from("case-media").download(media.data![0].storage_path);
   expect(stored.error).toBeNull();
-  await expect(page.getByText(result.data![0].case_code)).toBeVisible();
+  await expect(page.getByText(result.data![0].case_code, { exact: true })).toBeVisible();
   await closeTestCases([result.data![0].id]);
 });
+
+// TF-80: ส่งสำเร็จแล้วเน็ตหลุดพอดีก่อนเปลี่ยนไปหน้ารหัสเคส — ผู้แจ้งต้องเห็นรหัสเคสเสมอ ไม่เห็นหน้า error
+async function submitThenGoOffline(page: Page, context: BrowserContext) {
+  await page.goto("/request");
+  await page.evaluate(() => localStorage.removeItem("namjaithai-sos-draft-v2"));
+  await page.reload();
+  await expect(page.getByTestId("hydration-pending")).toHaveCount(0);
+  await goToStep5(page);
+  await page.getByPlaceholder("เช่น สมชาย ใจดี (หรือชื่อเล่น)").fill("ทดสอบ เน็ตหลุดหลังส่ง");
+  await page.getByPlaceholder("เช่น 0812345678 หรือ 081-234-5678").fill(randomPhone());
+  await page.getByRole("checkbox", { name: /^ยินยอมให้ใช้ข้อมูลเพื่อ/ }).check();
+  await page.getByRole("checkbox", { name: /^ยินยอมให้ใช้ข้อมูลสุขภาพ/ }).check();
+  let caseCode = "";
+  await page.route("**/api/cases", async (route) => {
+    // ส่งถึงเซิร์ฟเวอร์จริง แล้วตัดเน็ตก่อนคำตอบกลับมาถึงหน้าเว็บ
+    const response = await route.fetch({
+      headers: {
+        ...route.request().headers(),
+        "x-forwarded-for": `10.80.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`,
+      },
+    });
+    caseCode = ((await response.json()) as { caseCode: string }).caseCode;
+    await context.setOffline(true);
+    await route.fulfill({ response });
+  });
+  await page.getByTestId("step5-submit-button").click();
+  await expect.poll(() => caseCode).toMatch(/^FL-/);
+  return caseCode;
+}
+
+test("TF-80 ส่งสำเร็จแล้วเน็ตหลุดก่อนเปลี่ยนหน้า: เปิดหน้ารหัสเคสจากแคชได้", async ({
+  page,
+  context,
+}) => {
+  await offlineReady(page);
+  const caseCode = await submitThenGoOffline(page, context);
+  await expect(page).toHaveURL(/\/sos\/sent$/);
+  await expect(page.getByTestId("sent-case-code")).toHaveText(caseCode);
+  await expect(page.getByText("จดรหัสนี้ไว้ หรือแคปหน้าจอเก็บไว้")).toBeVisible();
+  await context.setOffline(false);
+  await closeCaseByCode(caseCode);
+});
+
+test("TF-80 ส่งสำเร็จแล้วเน็ตหลุดและไม่มีแคช: แสดงรหัสเคสใหญ่บนหน้าฟอร์มแทน", async ({
+  browser,
+}) => {
+  // ไม่มี service worker (เช่น เปิดเว็บครั้งแรกแล้วส่งเลย) — ไปหน้า /sos/sent ไม่ได้
+  const context = await browser.newContext({
+    ...test.info().project.use,
+    serviceWorkers: "block",
+  });
+  const page = await context.newPage();
+  const caseCode = await submitThenGoOffline(page, context);
+  await expect(page.getByTestId("sent-case-code")).toHaveText(caseCode);
+  await expect(page).toHaveURL(/\/request$/);
+  await expect(page.getByText("จดรหัสนี้ไว้ หรือแคปหน้าจอเก็บไว้")).toBeVisible();
+  await context.setOffline(false);
+  await closeCaseByCode(caseCode);
+  await context.close();
+});
+
+async function closeCaseByCode(caseCode: string) {
+  const { data } = await adminDb().from("cases").select("id").eq("case_code", caseCode).single();
+  if (data) await closeTestCases([data.id]);
+}

@@ -90,7 +90,7 @@ test("TF-29 หัวหน้ามอบหมายและย้ายเ�
     await expect(memberPage.getByRole("link", { name: new RegExp(tag) })).toBeVisible({
       timeout: 25_000,
     });
-    await expect(memberPage.getByRole("button", { name: "เริ่มเดินทาง" })).toBeVisible();
+    await expect(memberPage.getByRole("link", { name: "เริ่มเดินทางและนำทาง" })).toBeVisible();
     await select.selectOption(`${unit!.id}:${replacement.id}`);
     await form.getByRole("button", { name: "มอบหมายเคส", exact: true }).click();
     await expect(replacementPage.getByRole("link", { name: new RegExp(tag) })).toBeVisible({

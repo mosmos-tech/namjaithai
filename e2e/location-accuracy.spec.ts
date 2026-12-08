@@ -1,6 +1,12 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { adminDb, randomPhone, uniqueTestPoint } from "./helpers/db";
-import { expectStep, goToLocationStep, nextButton, openFreshSosForm } from "./helpers/sos";
+import {
+  expectStep,
+  goToLocationStep,
+  nextButton,
+  openFreshSosForm,
+  expectSentCase,
+} from "./helpers/sos";
 
 /**
  * TF-65: GPS จากอุปกรณ์ที่ไม่มี GPS จริง (เช่น MacBook ได้ ±16 กม.) ต้องไม่ถูกปักหมุดให้เหมือนถูก
@@ -61,6 +67,8 @@ test.describe("TF-65 ความแม่นยำของตำแหน่�
     const point = await openStep2WithGps(page, context, 30);
     await expect(map(page)).toHaveAttribute("data-pin-lat", String(point.lat));
     await expect(map(page)).toHaveAttribute("data-accuracy-radius-m", "30");
+    // TF-77: นโยบาย OSM บังคับแสดงเครดิตบนแผนที่
+    await expect(map(page).getByText("© OpenStreetMap contributors")).toBeVisible();
   });
 
   test("ปักหมุดไม่ได้ ส่งพร้อมที่อยู่แทน: ต้องกรอกที่อยู่ แล้วส่งได้ เก็บ GPS + accuracy เดิม", async ({
@@ -88,9 +96,7 @@ test.describe("TF-65 ความแม่นยำของตำแหน่�
     await page.getByRole("checkbox", { name: /^ยินยอมให้ใช้ข้อมูลเพื่อ/ }).check();
     await page.getByRole("checkbox", { name: /^ยินยอมให้ใช้ข้อมูลสุขภาพ/ }).check();
     await page.getByRole("button", { name: "แจ้งขอความช่วยเหลือทันที" }).click();
-    await expect(page.getByText(/รหัสเคสของคุณคือ FL-\d{4}-\d{4,}/)).toBeVisible({
-      timeout: 15_000,
-    });
+    await expectSentCase(page);
 
     const { data, error } = await adminDb()
       .from("case_contacts")
