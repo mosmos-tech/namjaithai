@@ -123,26 +123,36 @@ test("จอ 375px: ปุ่มเดียวทีละขั้นจนช
   const otherCard = otherPage.getByTestId("rescue-case-card").filter({ hasText: `${tag}-UI` });
   await expect(otherCard).toContainText("รับเคสแล้ว");
 
+  // แท็บแผนที่ไม่ต้องออกเน็ตจริง
+  await mine.route("https://www.google.com/**", (route) => route.fulfill({ body: "maps" }));
   await page.goto("/rescue/my-tasks");
   const card = page.getByTestId("my-task-card").filter({ hasText: `${tag}-UI` });
   await expect(card.getByTestId("my-task-status")).toHaveText("รับเคสแล้ว");
-  await expect(card.getByRole("link", { name: "นำทางไปจุดเกิดเหตุ" })).toHaveAttribute(
-    "href",
-    `https://www.google.com/maps/dir/?api=1&destination=${area.lat},${area.lng}`,
-  );
   await card.getByRole("button", { name: "แสดงเบอร์โทร" }).click();
   await expect(card.getByRole("link", { name: "โทร 0892600026" })).toBeVisible();
 
+  // TF-76: ACCEPTED เหลือปุ่มเดียว "เริ่มเดินทางและนำทาง" (ไม่มีปุ่มเริ่มเดินทาง/นำทางแยก)
+  const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${area.lat},${area.lng}`;
+  const startRoute = card.getByRole("link", { name: "เริ่มเดินทางและนำทาง" });
+  await expect(startRoute).toHaveAttribute("href", mapsUrl);
+  expect((await startRoute.boundingBox())!.height).toBeGreaterThanOrEqual(56);
+  await expect(card.getByRole("link", { name: "นำทางไปจุดเกิดเหตุ" })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "เริ่มเดินทาง" })).toHaveCount(0);
+  const [maps] = await Promise.all([page.waitForEvent("popup"), startRoute.click()]);
+  expect(maps.url()).toBe(mapsUrl);
+  await maps.close();
+  await expect(card.getByTestId("my-task-status")).toHaveText("กำลังเดินทาง");
+  await expect(otherCard).toContainText("กำลังเดินทาง", { timeout: 20_000 });
+  await expect(card.getByRole("link", { name: "นำทางไปจุดเกิดเหตุ" })).toHaveAttribute(
+    "href",
+    mapsUrl,
+  );
+
   // ปุ่มสถานะถัดไปมีปุ่มเดียว สูงอย่างน้อย 56px
-  for (const [label, status] of [
-    ["เริ่มเดินทาง", "กำลังเดินทาง"],
-    ["ถึงที่เกิดเหตุ", "ถึงจุดเกิดเหตุ"],
-  ] as const) {
+  for (const [label, status] of [["ถึงที่เกิดเหตุ", "ถึงจุดเกิดเหตุ"]] as const) {
     const next = card.getByRole("button", { name: label });
     expect((await next.boundingBox())!.height).toBeGreaterThanOrEqual(56);
-    for (const other of ["เริ่มเดินทาง", "ถึงที่เกิดเหตุ", "ช่วยเสร็จแล้ว"].filter(
-      (x) => x !== label,
-    )) {
+    for (const other of ["ถึงที่เกิดเหตุ", "ช่วยเสร็จแล้ว"].filter((x) => x !== label)) {
       await expect(card.getByRole("button", { name: other })).toHaveCount(0);
     }
     await next.click();

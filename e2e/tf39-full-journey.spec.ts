@@ -94,7 +94,15 @@ test("ส่ง SOS → รับเคส → เดินทาง → ถึ�
 
   await rescue.goto("/rescue/my-tasks");
   const card = rescue.getByTestId("my-task-card").filter({ hasText: caseCode });
-  await card.getByRole("button", { name: "เริ่มเดินทาง" }).click();
+  // TF-76: ปุ่มเดียวเริ่มเดินทาง + เปิดแผนที่ในแท็บใหม่ (ไม่ออกเน็ตจริง)
+  await rescuerContext.route("https://www.google.com/**", (route) =>
+    route.fulfill({ body: "maps" }),
+  );
+  const [maps] = await Promise.all([
+    rescue.waitForEvent("popup"),
+    card.getByRole("link", { name: "เริ่มเดินทางและนำทาง" }).click(),
+  ]);
+  await maps.close();
   await expect(card.getByTestId("my-task-status")).toHaveText("กำลังเดินทาง");
   await expectTrackTitle(page, "ทีมกู้ภัยกำลังมาหาคุณ");
 

@@ -15,6 +15,8 @@ import { CaseTransferPanel } from "@/features/rescue/components/CaseTransferPane
 import { getMyUnitCapabilities } from "@/features/rescue/server/my-unit-capabilities";
 import { CaseWait } from "@/features/rescue/components/CaseWait";
 import { LocationAccuracyBadge } from "@/features/rescue/components/LocationAccuracyBadge";
+import { StartRouteLink } from "@/features/rescue/components/StartRouteLink";
+import { caseNavigationUrl } from "@/features/rescue/start-route";
 import { createClient } from "@/lib/supabase/server";
 import {
   capabilityListText,
@@ -23,7 +25,7 @@ import {
   openCaseStatusLabel,
   reporterStatusView,
   timelineLabel,
-  type CaseStatus,
+  CaseStatus,
   type IncidentType,
   type Need,
   type PendingTransfer,
@@ -57,6 +59,7 @@ type CaseRow = {
   landmark: string;
   details: Record<string, unknown>;
   reporter_locale: "th" | "en";
+  assigned_rescuer_id: string | null;
 };
 type Event = {
   id: string;
@@ -104,7 +107,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const { data: item } = await supabase
     .from("cases")
     .select(
-      "id, case_code, status, incident_type, urgency, triage_reasons, system_urgency, urgency_override_reason, version, created_at, lat, lng, accuracy_m, location_source, province, district, subdistrict, landmark, details, reporter_locale",
+      "id, case_code, status, incident_type, urgency, triage_reasons, system_urgency, urgency_override_reason, version, created_at, lat, lng, accuracy_m, location_source, province, district, subdistrict, landmark, details, reporter_locale, assigned_rescuer_id",
     )
     .eq("id", id)
     .maybeSingle<CaseRow>();
@@ -256,14 +259,26 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             .join(" · ")}
         </p>
         <LocationAccuracyBadge source={item.location_source} accuracyM={item.accuracy_m} />
-        <a
-          href={`https://www.google.com/maps/dir/?api=1&destination=${item.lat},${item.lng}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="bg-primary-600 inline-flex min-h-12 w-fit items-center rounded-full px-5 font-semibold text-white"
-        >
-          นำทางไปจุดเกิดเหตุ
-        </a>
+        {/* TF-76: คนที่รับเคสตอน ACCEPTED กดครั้งเดียว = เริ่มเดินทาง + นำทาง แล้วแท็บนี้ไปงานของฉัน (เปิดโหมดปฏิบัติงาน) */}
+        {item.status === CaseStatus.ACCEPTED && item.assigned_rescuer_id === user.id ? (
+          <StartRouteLink
+            caseId={item.id}
+            version={item.version}
+            lat={item.lat}
+            lng={item.lng}
+            goToMyTasks
+            className="bg-primary-600 inline-flex min-h-12 w-fit items-center rounded-full px-5 font-semibold text-white"
+          />
+        ) : (
+          <a
+            href={caseNavigationUrl(item.lat, item.lng)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-primary-600 inline-flex min-h-12 w-fit items-center rounded-full px-5 font-semibold text-white"
+          >
+            นำทางไปจุดเกิดเหตุ
+          </a>
+        )}
       </section>
       <section className="rounded-[14px] border p-4">
         <h2 className="font-heading mb-3 text-xl font-semibold">รายละเอียดเหตุ</h2>
