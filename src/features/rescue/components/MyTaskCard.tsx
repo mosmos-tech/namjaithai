@@ -16,7 +16,9 @@ import {
   type Urgency,
 } from "../../../lib/domain";
 import { addCaseNote, advanceCaseStatus } from "../actions";
+import { caseNavigationUrl } from "../start-route";
 import { CaseContact } from "./CaseContact";
+import { SharingWarning, StartRouteLink } from "./StartRouteLink";
 
 export type MyTask = {
   id: string;
@@ -38,9 +40,9 @@ const bigButton =
 
 /**
  * การ์ดงานหนึ่งเคสในหน้างานของฉัน (TF-26)
- * - ปุ่มสถานะถัดไปปุ่มเดียว สูง 56px ขึ้นไป: เริ่มเดินทาง → ถึงที่เกิดเหตุ → ช่วยเสร็จแล้ว
+ * - ปุ่มสถานะถัดไปปุ่มเดียว สูง 56px ขึ้นไป: เริ่มเดินทางและนำทาง (TF-76) → ถึงที่เกิดเหตุ → ช่วยเสร็จแล้ว
  * - ช่วยเสร็จแล้ว: เลือกผล + จำนวนคนที่ช่วยได้ แล้วเคสรอผู้แจ้งยืนยัน (TF-58)
- * - ปุ่มนำทาง ปุ่มดูเบอร์โทร (บันทึก audit แบบ TF-24) และใส่โน้ต
+ * - ปุ่มนำทาง (หลังเริ่มเดินทางแล้ว เปิดแผนที่อย่างเดียว) ปุ่มดูเบอร์โทร (บันทึก audit แบบ TF-24) และใส่โน้ต
  * ฐานข้อมูลตัดสินสิทธิ์และลำดับทั้งหมด ที่นี่แค่แสดงผลแล้วโหลดหน้าใหม่
  */
 export function MyTaskCard({ task }: { task: MyTask }) {
@@ -54,6 +56,8 @@ export function MyTaskCard({ task }: { task: MyTask }) {
   const [finishNote, setFinishNote] = useState("");
   const [note, setNote] = useState("");
   const area = [task.district, task.province].filter(Boolean).join(" · ");
+  // TF-76: ACCEPTED กดครั้งเดียว = เริ่มเดินทาง + นำทาง + เปิดโหมดปฏิบัติงาน
+  const startsRoute = task.status === CaseStatus.ACCEPTED;
 
   function advance(completion?: { outcome: string; peopleHelped: number; note: string }) {
     startTransition(async () => {
@@ -121,7 +125,17 @@ export function MyTaskCard({ task }: { task: MyTask }) {
         </span>
       </header>
 
-      {next && !finishing && (
+      {startsRoute && (
+        <StartRouteLink
+          caseId={task.id}
+          version={task.version}
+          lat={task.lat}
+          lng={task.lng}
+          className={`${bigButton} bg-primary-600 text-text-on-primary`}
+        />
+      )}
+
+      {next && !startsRoute && !finishing && (
         <button
           type="button"
           disabled={pending}
@@ -213,14 +227,18 @@ export function MyTaskCard({ task }: { task: MyTask }) {
         </p>
       )}
 
-      <a
-        href={`https://www.google.com/maps/dir/?api=1&destination=${task.lat},${task.lng}`}
-        target="_blank"
-        rel="noreferrer"
-        className={`${bigButton} border-primary-600 text-primary-700 border-2 bg-white text-lg`}
-      >
-        นำทางไปจุดเกิดเหตุ
-      </a>
+      <SharingWarning caseId={task.id} />
+
+      {!startsRoute && (
+        <a
+          href={caseNavigationUrl(task.lat, task.lng)}
+          target="_blank"
+          rel="noreferrer"
+          className={`${bigButton} border-primary-600 text-primary-700 border-2 bg-white text-lg`}
+        >
+          นำทางไปจุดเกิดเหตุ
+        </a>
+      )}
 
       <CaseContact caseId={task.id} />
 

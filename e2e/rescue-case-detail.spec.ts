@@ -99,7 +99,8 @@ test("ผู้รับเคสดูรายละเอียด นำท�
   await applySession(context, owner);
   await page.goto(`/rescue/cases/${caseId}`);
   await expect(page.getByText(caseCode)).toBeVisible();
-  await expect(page.getByRole("link", { name: "นำทางไปจุดเกิดเหตุ" })).toHaveAttribute(
+  // TF-76: คนรับเคสตอน ACCEPTED เห็นปุ่มเดียว เริ่มเดินทาง + นำทาง (กดจริงอยู่ใน tf76-navigate-starts-route)
+  await expect(page.getByRole("link", { name: "เริ่มเดินทางและนำทาง" })).toHaveAttribute(
     "href",
     "https://www.google.com/maps/dir/?api=1&destination=17.49,101.72",
   );
