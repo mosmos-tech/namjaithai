@@ -1,0 +1,77 @@
+/*
+ * TF-85: CSS ของหน้าแรก (Pages Router) — สแกน class เฉพาะไฟล์ที่หน้าแรกโหลด
+ * Tailwind รวม class ของทุกหน้าไว้ในไฟล์เดียว ถ้าใช้ globals.css หน้าแรกจะโตทุกครั้งที่หน้าอื่นเพิ่ม class
+ * งบหน้าแรก 150 KB (e2e/pwa.spec.ts) มีไว้ให้คนเน็ตช้าตอนเกิดเหตุเปิดได้
+ *
+ * รายการ @source ต้องตรงกับไฟล์ที่หน้าแรก import (ทุกชั้น รวม import() ที่โหลดทีหลัง)
+ * src/features/home/__tests__/home-css-sources.test.ts เช็กให้ — ล้มแล้วบอกบรรทัดที่ต้องเพิ่ม/ลบ
+ */
+@import "tailwindcss" source(none);
+@import "../styles/theme.css";
+
+@source "../components/EnvBanner.tsx";
+@source "../components/public/FooterContent.tsx";
+@source "../components/public/HotlineBar.tsx";
+@source "../components/public/LanguageSwitch.tsx";
+@source "../components/public/Logo.tsx";
+@source "../components/public/Navbar.tsx";
+@source "../components/public/NavbarPath.tsx";
+@source "../components/public/OnboardingPopup.tsx";
+@source "../features/auth/server/session-user.ts";
+@source "../features/home/HomeContent.tsx";
+@source "../features/home/SituationBoard.tsx";
+@source "../features/pwa/PwaSupport.tsx";
+@source "../features/sos/case-bar.ts";
+@source "../features/sos/components/ConfirmationActions.tsx";
+@source "../features/sos/components/DeviceConfirmationBanner.tsx";
+@source "../features/sos/components/HomeConfirmationLoader.tsx";
+@source "../features/sos/components/OfflineSosHomeSupport.tsx";
+@source "../features/sos/components/OfflineSosSupport.tsx";
+@source "../features/sos/device-cases.ts";
+@source "../features/sos/offline-queue-core.js";
+@source "../features/sos/sent-case.ts";
+@source "../features/sos/sos-text.ts";
+@source "../lib/domain/case-claim.ts";
+@source "../lib/domain/case-export.ts";
+@source "../lib/domain/case-status.ts";
+@source "../lib/domain/case-transfer.ts";
+@source "../lib/domain/csv.ts";
+@source "../lib/domain/duplicate-check.ts";
+@source "../lib/domain/enums.ts";
+@source "../lib/domain/geo.ts";
+@source "../lib/domain/gmaps.ts";
+@source "../lib/domain/incidents/animal.ts";
+@source "../lib/domain/incidents/collapse.ts";
+@source "../lib/domain/incidents/fire.ts";
+@source "../lib/domain/incidents/flood.ts";
+@source "../lib/domain/incidents/index.ts";
+@source "../lib/domain/incidents/medical.ts";
+@source "../lib/domain/incidents/other.ts";
+@source "../lib/domain/incidents/road-accident.ts";
+@source "../lib/domain/incidents/types.ts";
+@source "../lib/domain/incidents/water-rescue.ts";
+@source "../lib/domain/index.ts";
+@source "../lib/domain/line-messages.ts";
+@source "../lib/domain/priority.ts";
+@source "../lib/domain/realtime.ts";
+@source "../lib/domain/rescue-cases.ts";
+@source "../lib/domain/roles.ts";
+@source "../lib/domain/sms-format.ts";
+@source "../lib/domain/sms-sos.ts";
+@source "../lib/domain/sos-schema.ts";
+@source "../lib/domain/team-location.ts";
+@source "../lib/domain/thai-date.ts";
+@source "../lib/domain/tracking.ts";
+@source "../lib/domain/triage.ts";
+@source "../lib/domain/unit-directory.ts";
+@source "../lib/domain/unit-membership.ts";
+@source "../lib/domain/unit-stats.ts";
+@source "../lib/domain/zod-locale.ts";
+@source "../lib/env-banner.ts";
+@source "../lib/i18n/I18nProvider.tsx";
+@source "../lib/i18n/locale.ts";
+@source "../lib/i18n/reporter-text.ts";
+@source "../lib/supabase/pages.ts";
+@source "./_app.tsx";
+@source "./_document.tsx";
+@source "./index.tsx";

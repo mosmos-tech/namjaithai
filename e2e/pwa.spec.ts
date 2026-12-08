@@ -3,6 +3,7 @@ import { saveEvidence } from "./helpers/evidence";
 import { gzipSync } from "node:zlib";
 import { goToStep5 } from "./helpers/sos";
 import { adminDb, closeTestCases, randomPhone } from "./helpers/db";
+import { stylesheetPaths, unstyledClasses } from "./helpers/styles";
 
 async function offlineReady(page: Page) {
   await page.goto("/");
@@ -74,6 +75,36 @@ test("เปิดครั้งแรกแล้วปิดเน็ต ย�
   await reopened.screenshot({ path: test.info().outputPath("offline-guide.png"), fullPage: true });
   expect(await reopened.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
     true,
+  );
+});
+
+test("TF-85 service worker เก็บ CSS ของหน้าแรก เปิดหน้าแรกตอนออฟไลน์แล้วสไตล์ครบ", async ({
+  page,
+  context,
+}) => {
+  await offlineReady(page);
+  // หน้าแรกใช้ home.css ของตัวเอง (ชื่อไฟล์ต่างจาก CSS ของหน้า App Router) ต้องอยู่ใน cache ด้วย
+  const homeCss = await stylesheetPaths(page);
+  expect(homeCss).toHaveLength(1);
+  expect(await page.evaluate((url) => caches.match(url).then(Boolean), homeCss[0])).toBe(true);
+  const sos = page.getByRole("link", { name: /ไม่ต้องสมัคร/ });
+  const onlineColor = await sos.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+  await context.setOffline(true);
+  const reopened = await context.newPage();
+  await reopened.goto("/");
+  await expect(reopened.getByRole("link", { name: /ไม่ต้องสมัคร/ })).toBeVisible();
+  expect(await stylesheetPaths(reopened)).toEqual(homeCss);
+  expect(await unstyledClasses(reopened)).toEqual([]);
+  expect(
+    await reopened
+      .getByRole("link", { name: /ไม่ต้องสมัคร/ })
+      .evaluate((element) => getComputedStyle(element).backgroundColor),
+  ).toBe(onlineColor);
+  expect(onlineColor).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(reopened.getByRole("link", { name: /1669/ }).first()).toHaveAttribute(
+    "href",
+    "tel:1669",
   );
 });
 
