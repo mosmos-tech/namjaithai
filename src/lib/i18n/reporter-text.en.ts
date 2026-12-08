@@ -2,6 +2,7 @@ import { ENGLISH_PWA_TEXT } from "../../features/pwa/AppPwaSupport";
 import { SOS_TEXT_EN } from "../../features/sos/sos-text.en";
 import { needLabelEn, waterLevelLabelEn } from "../domain/enums";
 import { FLOOD_DURING_TIPS_EN } from "../domain/incidents/flood";
+import { CASE_BAR_TEXT_EN } from "./case-bar-text";
 import type { ReporterText } from "./reporter-text";
 
 /**
@@ -359,44 +360,8 @@ export const REPORTER_TEXT_EN: ReporterText = {
     trackCase: "Track a case",
     requestHelp: "Request help",
   },
-  confirm: {
-    stale: "The case status has changed. Please reload the page.",
-    failed: "Something went wrong. Please try again.",
-    regionLabel: "Confirm that you received help",
-    heading: "Have you received help?",
-    body: "The team says they have finished helping. Please confirm your situation.",
-    received: "I have received help",
-    notReceived: "Not yet",
-    checkFailed: "Could not check your permission to confirm. Please reload the page.",
-    lineRegionLabel: "Confirm with your LINE account",
-    lineHeading: "Confirm that you received help",
-    lineSignedOut:
-      "If you were signed in with LINE when you reported the case, use the same account to confirm",
-    lineLogin: "Sign in with LINE",
-    lineOtherAccount:
-      "This is not the account that reported the case. Please use the LINE account you reported with.",
-    logout: "Sign out",
-    reopenFromLine: "After signing out, open the link from LINE again",
-    deviceCase: "Case {code}",
-  },
-  caseBar: {
-    regionLabel: "Your case status",
-    caseSummary: "Your case {code}",
-    offlineHint: "(last known)",
-    viewStatus: "View status",
-    hideLabel: "Hide",
-    moreCases: "+{count} more",
-    hideMoreCases: "Hide other cases",
-    otherCasesLabel: "Other cases",
-    confirmBarHeading: "Confirm assistance",
-    status: {
-      NEW: "Waiting",
-      ACCEPTED: "Accepted",
-      EN_ROUTE: "Team on the way",
-      ON_SITE: "Arrived",
-      AWAITING_CONFIRMATION: "Needs confirmation",
-    },
-  },
+  confirm: CASE_BAR_TEXT_EN.confirm,
+  caseBar: CASE_BAR_TEXT_EN.caseBar,
   lookup: {
     caseCode: "Case code",
     last4: "Last 4 digits of your phone number",

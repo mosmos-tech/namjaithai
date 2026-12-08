@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "./zod-locale";
 import { CaseStatus } from "./case-status";
 import type { IncidentType } from "./incidents/types";
 
@@ -192,9 +193,8 @@ export function timelineLabel(type: CaseEventType, toStatus: CaseStatus | null):
 }
 
 // ── ลิงก์และข้อความแชร์ ─────────────────────────────────────────────────────
-export function trackPath(caseCode: string, trackingToken: string): string {
-  return `/track/${encodeURIComponent(caseCode)}?t=${trackingToken}`;
-}
+// trackPath อยู่ใน tracking-path.ts (TF-86: แถบเคสของฉันใช้ได้โดยไม่ต้องโหลด zod)
+export { trackPath } from "./tracking-path";
 
 // ข้อความที่ส่งเข้า LINE: รหัสเคสอยู่บรรทัดแรก ญาติจะได้เห็นทันทีในแชต
 export function lineShareText(caseCode: string, trackUrl: string): string {

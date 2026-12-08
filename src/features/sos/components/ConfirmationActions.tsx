@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { forgetDeviceCase, updateDeviceCaseStatus } from "../device-cases";
 import { CaseStatus } from "@/lib/domain/case-status";
-import { useI18n } from "../../../lib/i18n/I18nProvider";
+import { useCaseBarText } from "./case-bar-locale";
 export function ConfirmationActions({
   caseCode,
   token,
@@ -13,7 +13,7 @@ export function ConfirmationActions({
   onChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const { t } = useI18n();
+  const { t } = useCaseBarText();
   const [error, setError] = useState("");
   async function respond(decision: "CONFIRM" | "NOT_RECEIVED") {
     setBusy(true);

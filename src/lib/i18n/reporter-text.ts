@@ -1,4 +1,5 @@
 import { SOS_TEXT_TH } from "../../features/sos/sos-text";
+import { CASE_BAR_TEXT_TH } from "./case-bar-text";
 import { needLabel, waterLevelLabel } from "../domain/enums";
 import { CaseStatus } from "../domain/case-status";
 import { REPORTER_TRANSFER_TEXT } from "../domain/case-transfer";
@@ -375,42 +376,8 @@ export const REPORTER_TEXT_TH = {
     trackCase: "ติดตามเคส",
     requestHelp: "แจ้งขอความช่วยเหลือ",
   },
-  confirm: {
-    stale: "สถานะเคสเปลี่ยนแล้ว กรุณาโหลดใหม่",
-    failed: "ทำรายการไม่สำเร็จ กรุณาลองอีกครั้ง",
-    regionLabel: "ยืนยันการช่วยเหลือ",
-    heading: "ได้รับความช่วยเหลือแล้วหรือยัง?",
-    body: "ทีมแจ้งว่าช่วยเสร็จแล้ว กรุณายืนยันสถานะของคุณ",
-    received: "ฉันได้รับความช่วยเหลือแล้ว",
-    notReceived: "ยังไม่ได้รับ",
-    checkFailed: "ตรวจสอบสิทธิ์ยืนยันไม่สำเร็จ กรุณาโหลดหน้าอีกครั้ง",
-    lineRegionLabel: "ยืนยันด้วยบัญชี LINE",
-    lineHeading: "ยืนยันการช่วยเหลือ",
-    lineSignedOut: "หากแจ้งเคสขณะเข้าสู่ระบบ LINE ให้ใช้บัญชีเดียวกันเพื่อยืนยัน",
-    lineLogin: "เข้าสู่ระบบด้วย LINE",
-    lineOtherAccount: "บัญชีนี้ไม่ใช่บัญชีที่ใช้แจ้งเคส กรุณาใช้บัญชี LINE ที่แจ้งเคส",
-    logout: "ออกจากระบบ",
-    reopenFromLine: "หลังออกจากระบบ ให้เปิดลิงก์จาก LINE อีกครั้ง",
-    deviceCase: "เคส {code}",
-  },
-  caseBar: {
-    regionLabel: "สถานะเคสของคุณ",
-    caseSummary: "เคสของคุณ {code}",
-    offlineHint: "(สถานะล่าสุด)",
-    viewStatus: "ดูสถานะ",
-    hideLabel: "ซ่อน",
-    moreCases: "อีก {count} เคส",
-    hideMoreCases: "ซ่อนเคสอื่น",
-    otherCasesLabel: "เคสอื่นของคุณ",
-    confirmBarHeading: "ยืนยันการช่วยเหลือ",
-    status: {
-      NEW: "รอรับเคส",
-      ACCEPTED: "รับเคสแล้ว",
-      EN_ROUTE: "ทีมกำลังมา",
-      ON_SITE: "ทีมถึงแล้ว",
-      AWAITING_CONFIRMATION: "รอยืนยันปิดเคส",
-    },
-  },
+  confirm: CASE_BAR_TEXT_TH.confirm,
+  caseBar: CASE_BAR_TEXT_TH.caseBar,
   lookup: {
     caseCode: "รหัสเคส",
     last4: "เบอร์โทร 4 ตัวท้าย",
