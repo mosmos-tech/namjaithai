@@ -68,6 +68,7 @@ for (const [path, locale] of [
   ["/", "th"],
   ["/hotlines", "th"],
   ["/request", "th"],
+  ["/en", "en"], // TF-90: /en พาไป /en/request (เดิมเป็น 404 จึงไม่มีแถบเคส)
   ["/en/hotlines", "en"],
   ["/en/request", "en"],
 ] as const) {
@@ -78,7 +79,7 @@ for (const [path, locale] of [
   });
 }
 
-for (const path of ["/sos/sent", "/en/sos/sent", "/en"]) {
+for (const path of ["/sos/sent", "/en/sos/sent"]) {
   test(`${path}: ไม่มีแถบเคส (เหมือนเดิม)`, async ({ page }) => {
     await withStoredCases(page, [TRACKING]);
     await page.goto(path);
