@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { usePathname } from "next/navigation";
-import { useI18n } from "@/lib/i18n/I18nProvider";
 import { format, localePath } from "@/lib/i18n/locale";
-import { trackPath } from "@/lib/domain/tracking";
+import { trackPath } from "@/lib/domain/tracking-path";
 import {
   dismissDeviceCase,
   readDeviceCases,
@@ -18,6 +16,7 @@ import {
   type CaseBarSelection,
 } from "../case-bar";
 import { ConfirmationActions } from "./ConfirmationActions";
+import { useCaseBarText, useSafePathname } from "./case-bar-locale";
 
 export type CaseBarViewProps = {
   selection: CaseBarSelection;
@@ -38,7 +37,7 @@ export function CaseBarView({
   onDismiss,
   onConfirmChanged,
 }: CaseBarViewProps): ReactElement | null {
-  const { locale, t } = useI18n();
+  const { locale, t } = useCaseBarText();
 
   if (!selection) return null;
 
@@ -241,32 +240,6 @@ export function CaseBarView({
       </div>
     </section>
   );
-}
-
-function useSafePathname(): string {
-  let navPath: string | null = null;
-  try {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    navPath = usePathname();
-  } catch {
-    navPath = null;
-  }
-  const [windowPath, setWindowPath] = useState(() =>
-    typeof window !== "undefined" ? window.location.pathname : "/",
-  );
-
-  useEffect(() => {
-    if (navPath) return;
-    const update = () => {
-      if (typeof window !== "undefined") {
-        setWindowPath(window.location.pathname);
-      }
-    };
-    window.addEventListener("popstate", update);
-    return () => window.removeEventListener("popstate", update);
-  }, [navPath]);
-
-  return navPath || windowPath;
 }
 
 export function DeviceConfirmationBanner(): ReactElement | null {

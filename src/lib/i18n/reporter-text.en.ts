@@ -2,6 +2,8 @@ import { ENGLISH_PWA_TEXT } from "../../features/pwa/AppPwaSupport";
 import { SOS_TEXT_EN } from "../../features/sos/sos-text.en";
 import { needLabelEn, waterLevelLabelEn } from "../domain/enums";
 import { FLOOD_DURING_TIPS_EN } from "../domain/incidents/flood";
+import { CASE_BAR_TEXT_EN } from "./case-bar-text";
+import { OFFLINE_TEXT_EN } from "./offline-text";
 import type { ReporterText } from "./reporter-text";
 
 /**
@@ -14,7 +16,7 @@ export const REPORTER_TEXT_EN: ReporterText = {
   common: {
     loading: "Loading...",
     slowLoadHelp: "If the website is slow, call 1669 or send an SMS right away",
-    call1669: "Call 1669",
+    call1669: OFFLINE_TEXT_EN.call1669,
     sendSms: "Send SMS",
     smsBody: "Emergency, I need help. Please call me back.",
     callNumber: "Call {number}",
@@ -303,38 +305,7 @@ export const REPORTER_TEXT_EN: ReporterText = {
     submitting: "Sending request...",
     submit: "Request help now",
   },
-  offline: {
-    barBlocked: "Your request was not sent — tap to see how to get help",
-    barPhotos: "Request sent, sending photos — tap for details",
-    barPending: "1 request waiting to be sent — tap for details",
-    blockedTitle: "Your request was not sent — it has not reached a rescue team",
-    blockedDefaultError: "The system could not accept this request",
-    blockedHelp: "Please call a hotline or send an SMS for help right now",
-    call1784: "Call 1784",
-    sendBySms: "Send by SMS",
-    smsToSystemHint:
-      "Works without internet. Send the message without editing it and the system will reply with your case code.",
-    smsToContactHint:
-      "Opens your messages app with your location so you can send it to family or someone who can help",
-    retrying: "Trying to send…",
-    retry: "Try sending again",
-    discard: "Delete this request and fill in a new one",
-    backToSite: "Back to the website",
-    pendingPhotosTitle: "Your request reached the system — sending photos",
-    pendingTitle: "Saved on this device — it has not reached a rescue team yet",
-    pendingHelp:
-      "It will be sent automatically when you are back online. If you need help urgently, please call a hotline.",
-    caseCode: "Case code: {code}",
-    keepOpen: "Keep this page open until it has been sent",
-    lastAttempt: "Last attempt: {time}",
-    errorSuffix: "{error}. Please call a hotline if it still cannot be sent.",
-    genericError: "Not sent yet",
-    sentTitle: "Received by the system — waiting for a rescue team to accept",
-    yourCaseCode: "Your case code",
-    noteCaseCode: "Please write down your case code and keep your phone sound on",
-    acknowledge: "OK",
-    viewAndTrack: "View details and track the case",
-  },
+  offline: OFFLINE_TEXT_EN.offline,
   sent: {
     title: "Your request was received",
     subtitle: "Now waiting for a rescue team to accept the case. Please keep your phone sound on.",
@@ -359,44 +330,8 @@ export const REPORTER_TEXT_EN: ReporterText = {
     trackCase: "Track a case",
     requestHelp: "Request help",
   },
-  confirm: {
-    stale: "The case status has changed. Please reload the page.",
-    failed: "Something went wrong. Please try again.",
-    regionLabel: "Confirm that you received help",
-    heading: "Have you received help?",
-    body: "The team says they have finished helping. Please confirm your situation.",
-    received: "I have received help",
-    notReceived: "Not yet",
-    checkFailed: "Could not check your permission to confirm. Please reload the page.",
-    lineRegionLabel: "Confirm with your LINE account",
-    lineHeading: "Confirm that you received help",
-    lineSignedOut:
-      "If you were signed in with LINE when you reported the case, use the same account to confirm",
-    lineLogin: "Sign in with LINE",
-    lineOtherAccount:
-      "This is not the account that reported the case. Please use the LINE account you reported with.",
-    logout: "Sign out",
-    reopenFromLine: "After signing out, open the link from LINE again",
-    deviceCase: "Case {code}",
-  },
-  caseBar: {
-    regionLabel: "Your case status",
-    caseSummary: "Your case {code}",
-    offlineHint: "(last known)",
-    viewStatus: "View status",
-    hideLabel: "Hide",
-    moreCases: "+{count} more",
-    hideMoreCases: "Hide other cases",
-    otherCasesLabel: "Other cases",
-    confirmBarHeading: "Confirm assistance",
-    status: {
-      NEW: "Waiting",
-      ACCEPTED: "Accepted",
-      EN_ROUTE: "Team on the way",
-      ON_SITE: "Arrived",
-      AWAITING_CONFIRMATION: "Needs confirmation",
-    },
-  },
+  confirm: CASE_BAR_TEXT_EN.confirm,
+  caseBar: CASE_BAR_TEXT_EN.caseBar,
   lookup: {
     caseCode: "Case code",
     last4: "Last 4 digits of your phone number",

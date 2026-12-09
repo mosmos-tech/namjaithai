@@ -2,6 +2,7 @@ import {
   ADDRESS_REQUIRED_FOR_INACCURATE_GPS_MESSAGE,
   INACCURATE_LOCATION_MESSAGE,
 } from "../../lib/domain/geo";
+import { OFFLINE_TEXT_TH } from "../../lib/i18n/offline-text";
 
 /**
  * TF-63: ข้อความของตัวตรวจและตัวส่งฟอร์ม SOS (draft-storage.ts) — ภาษาไทยเป็นค่าเริ่มต้น
@@ -119,7 +120,7 @@ export const SOS_TEXT_TH = {
     apiError: "ไม่สามารถส่งคำขอได้ในขณะนี้ กรุณาลองใหม่อีกครั้งหรือโทรสายด่วน 1669 / 1784",
     networkError: "ไม่สามารถเชื่อมต่อเครือข่ายได้ ระบบบันทึกข้อมูลร่างไว้ในเครื่องแล้ว",
     photoRejected: "ไม่สามารถแนบรูปได้ แต่ทีมกู้ภัยได้รับคำขอของคุณแล้ว",
-    photoFailed: "ไม่สามารถแนบรูปได้ในขณะนี้ แต่ทีมกู้ภัยได้รับคำขอของคุณแล้ว",
+    photoFailed: OFFLINE_TEXT_TH.photoFailed,
     success: "ส่งคำขอสำเร็จ รหัสเคสของคุณคือ {code}",
     successWithWarning: "ส่งคำขอสำเร็จ รหัสเคสของคุณคือ {code} — {warning}",
     // TF-74: เบอร์เดิมจากเครื่องอื่น — ระบบไม่บอกรหัสเคสเดิม

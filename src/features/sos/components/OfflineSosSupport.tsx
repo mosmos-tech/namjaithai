@@ -11,8 +11,8 @@ import {
 import { rememberSentCase } from "../sent-case";
 import type { IncidentType } from "@/lib/domain/incidents/types";
 import { buildSosSmsLinkFromJson } from "@/lib/domain/sms-format";
-import { useI18n } from "../../../lib/i18n/I18nProvider";
 import { format, localePath } from "../../../lib/i18n/locale";
+import { useOfflineText } from "./offline-locale";
 
 // TF-36: เบอร์ซิมในเครื่อง SMS gateway — ไม่ได้ตั้ง = ปุ่มเปิดแอปข้อความแบบไม่มีเบอร์ (ส่งให้ญาติเอง)
 const SMS_GATEWAY_NUMBER = process.env.NEXT_PUBLIC_SMS_GATEWAY_NUMBER?.trim() ?? "";
@@ -28,7 +28,8 @@ async function registerBackgroundSync() {
 }
 
 export function OfflineSosSupport() {
-  const { t, locale } = useI18n();
+  // TF-89: ข้อความเฉพาะของหน้าคิว (ไม่โหลดข้อความทั้งฟอร์ม/zod บนหน้าแรก)
+  const { t, locale } = useOfflineText();
   const o = t.offline;
   // ข้อความ error จากเซิร์ฟเวอร์เป็นภาษาไทย — หน้าอังกฤษใช้ข้อความกลาง
   const serverText = (text: string | undefined) => (locale === "th" ? text : undefined);
@@ -204,7 +205,7 @@ export function OfflineSosSupport() {
                 <p className="text-lg text-red-950">{o.blockedHelp}</p>
                 <div className="grid grid-cols-2 gap-3">
                   <a className={`${button} bg-red-700 text-white`} href="tel:1669">
-                    {t.common.call1669}
+                    {t.call1669}
                   </a>
                   <a className={`${button} bg-red-700 text-white`} href="tel:1784">
                     {o.call1784}
@@ -284,7 +285,7 @@ export function OfflineSosSupport() {
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <a className={`${button} bg-red-700 text-white`} href="tel:1669">
-                    {t.common.call1669}
+                    {t.call1669}
                   </a>
                   <a className={`${button} bg-red-700 text-white`} href="tel:1784">
                     {o.call1784}
@@ -304,7 +305,7 @@ export function OfflineSosSupport() {
                 <p>{o.noteCaseCode}</p>
                 {item.photoWarning && (
                   <p role="alert" className="font-semibold text-amber-900">
-                    {serverText(item.photoWarning) ?? t.sos.submit.photoFailed}
+                    {serverText(item.photoWarning) ?? t.photoFailed}
                   </p>
                 )}
                 <button

@@ -60,6 +60,7 @@ const STAFF_NAV: Record<Exclude<UserRole, "USER">, NavLink[]> = {
     { label: "บันทึกการตรวจสอบ", href: "/admin/audit" },
     { label: "แผนที่เคส", href: "/rescue/map" },
     { label: "หน่วยกู้ภัย", href: "/units" },
+    { label: "ผลงานหน่วย", href: "/unit/dashboard" },
   ],
   UNIT_LEAD: [
     { label: "แผนที่เคส", href: "/rescue/map" },

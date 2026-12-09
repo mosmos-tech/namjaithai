@@ -99,6 +99,8 @@ export function Navbar({
   const staffLinks = currentAccount ? navigationForRole(currentAccount.role) : [];
   const isStaff = staffLinks.length > 0;
   const navLinks = isStaff ? staffLinks : (text?.nav ?? NAV_LINKS);
+  // TF-91: เมนูแอดมินมี 6 รายการ — ลดระยะข้างลิงก์ จอ 768 ปุ่ม "หน้าของฉัน" จะได้ไม่ถูกบีบจนล้นกรอบ
+  const linkPadding = navLinks.length > 5 ? "px-2" : "px-3";
   const accountHref = currentAccount?.href ?? "/login";
   const accountLabel = currentAccount
     ? (text?.myPage ?? "หน้าของฉัน")
@@ -146,7 +148,7 @@ export function Navbar({
               key={href}
               href={href}
               aria-current={currentHref === href ? "page" : undefined}
-              className="font-heading text-text-primary hover:bg-primary-50 hover:text-primary-700 rounded-full px-3 py-2 text-sm font-semibold transition-colors"
+              className={`font-heading text-text-primary hover:bg-primary-50 hover:text-primary-700 rounded-full ${linkPadding} py-2 text-sm font-semibold transition-colors`}
             >
               {label}
             </Link>

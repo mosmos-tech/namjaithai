@@ -1,4 +1,5 @@
 import type { SosText } from "./sos-text";
+import { OFFLINE_TEXT_EN } from "../../lib/i18n/offline-text";
 
 /**
  * TF-63: ข้อความตัวตรวจและตัวส่งฟอร์ม SOS ภาษาอังกฤษ (type เดียวกับ SOS_TEXT_TH ขาด key แล้ว typecheck ล้ม)
@@ -114,8 +115,7 @@ export const SOS_TEXT_EN: SosText = {
     apiError: "We could not send your request right now. Please try again or call 1669 / 1784.",
     networkError: "No network connection. Your answers are saved on this device.",
     photoRejected: "Photos could not be attached, but the rescue team has received your request.",
-    photoFailed:
-      "Photos could not be attached right now, but the rescue team has received your request.",
+    photoFailed: OFFLINE_TEXT_EN.photoFailed,
     success: "Request sent. Your case code is {code}",
     successWithWarning: "Request sent. Your case code is {code} — {warning}",
     supplemented:

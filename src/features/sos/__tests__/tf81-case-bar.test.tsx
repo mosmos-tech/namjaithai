@@ -2,9 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// TF-86: แถบเคสเลือกภาษาจาก path (/en = อังกฤษ) — test กำหนด path เอง ค่าเริ่มต้นคือหน้าไทย
+const navigation = vi.hoisted(() => ({ pathname: "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
+afterEach(() => {
+  navigation.pathname = "/";
+});
 import { CaseStatus } from "@/lib/domain/case-status";
-import { I18nProvider } from "@/lib/i18n/I18nProvider";
 import {
   CLOSED_DEVICE_STATUSES,
   initialCaseBarEntries,
@@ -570,7 +576,7 @@ describe("TF-81 CaseBarView Presentational Component", () => {
     expect(textWithoutHrefs).not.toContain("tok-secret-xyz");
   });
 
-  it("renders English tracking bar wrapped in I18nProvider with /en link", () => {
+  it("renders English tracking bar on an /en path with /en link (TF-86: ภาษาจาก path)", () => {
     const selection = {
       mode: "track" as const,
       primary: {
@@ -584,24 +590,17 @@ describe("TF-81 CaseBarView Presentational Component", () => {
       others: [],
     };
 
+    navigation.pathname = "/en/hotlines";
     const html = renderToStaticMarkup(
-      createElement(
-        I18nProvider,
-        { locale: "en", text: REPORTER_TEXT_EN } as unknown as {
-          locale: "en";
-          text: typeof REPORTER_TEXT_EN;
-          children: React.ReactNode;
-        },
-        createElement(CaseBarView, {
-          selection,
-          stale: false,
-          expanded: false,
-          showTrackLinkOnConfirm: true,
-          onToggleExpanded: () => {},
-          onDismiss: () => {},
-          onConfirmChanged: () => {},
-        }),
-      ),
+      createElement(CaseBarView, {
+        selection,
+        stale: false,
+        expanded: false,
+        showTrackLinkOnConfirm: true,
+        onToggleExpanded: () => {},
+        onDismiss: () => {},
+        onConfirmChanged: () => {},
+      }),
     );
 
     expect(html).toContain('data-testid="my-case-bar"');

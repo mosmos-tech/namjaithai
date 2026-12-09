@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "./zod-locale";
 import { CaseStatus } from "./case-status";
 import { type Urgency, type WaterLevel } from "./enums";
 
