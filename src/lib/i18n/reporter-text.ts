@@ -1,5 +1,6 @@
 import { SOS_TEXT_TH } from "../../features/sos/sos-text";
 import { CASE_BAR_TEXT_TH } from "./case-bar-text";
+import { OFFLINE_TEXT_TH } from "./offline-text";
 import { needLabel, waterLevelLabel } from "../domain/enums";
 import { CaseStatus } from "../domain/case-status";
 import { REPORTER_TRANSFER_TEXT } from "../domain/case-transfer";
@@ -54,7 +55,7 @@ export const REPORTER_TEXT_TH = {
   common: {
     loading: "กำลังโหลด...",
     slowLoadHelp: "ถ้าเว็บโหลดช้า โทร 1669 หรือส่ง SMS ได้ทันที",
-    call1669: "โทร 1669",
+    call1669: OFFLINE_TEXT_TH.call1669,
     sendSms: "ส่ง SMS",
     smsBody: "ขอความช่วยเหลือฉุกเฉิน กรุณาติดต่อกลับ",
     callNumber: "โทร {number}",
@@ -323,35 +324,7 @@ export const REPORTER_TEXT_TH = {
     submitting: "กำลังส่งคำขอ...",
     submit: "แจ้งขอความช่วยเหลือทันที",
   },
-  offline: {
-    barBlocked: "ส่งคำขอไม่สำเร็จ — กดดูวิธีขอความช่วยเหลือ",
-    barPhotos: "ส่งคำขอแล้ว กำลังส่งรูป — กดดูรายละเอียด",
-    barPending: "มี 1 คำขอรอส่ง — กดดูรายละเอียด",
-    blockedTitle: "ส่งคำขอไม่สำเร็จ — ยังไม่ถึงทีมกู้ภัย",
-    blockedDefaultError: "ระบบรับคำขอนี้ไม่ได้",
-    blockedHelp: "กรุณาโทรสายด่วนหรือส่ง SMS ขอความช่วยเหลือทันที",
-    call1784: "โทร 1784",
-    sendBySms: "ส่งทาง SMS",
-    smsToSystemHint: "ใช้ได้แม้ไม่มีเน็ต กดส่งข้อความโดยไม่ต้องแก้ ระบบจะตอบรหัสเคสกลับ",
-    smsToContactHint: "เปิดแอปข้อความพร้อมพิกัด เลือกส่งให้ญาติหรือคนที่ช่วยได้",
-    retrying: "กำลังลองส่ง…",
-    retry: "ลองส่งอีกครั้ง",
-    discard: "ลบคำขอนี้แล้วกรอกใหม่",
-    backToSite: "กลับไปหน้าเว็บ",
-    pendingPhotosTitle: "ส่งคำขอถึงระบบแล้ว — กำลังส่งรูป",
-    pendingTitle: "บันทึกไว้ในเครื่องแล้ว — ยังไม่ถึงทีมกู้ภัย",
-    pendingHelp: "ระบบจะลองส่งเมื่อกลับมาออนไลน์ หากต้องการความช่วยเหลือด่วนกรุณาโทรสายด่วน",
-    caseCode: "รหัสเคส: {code}",
-    keepOpen: "เปิดหน้านี้ค้างไว้จนกว่าจะส่งสำเร็จ",
-    lastAttempt: "ลองส่งล่าสุด: {time}",
-    errorSuffix: "{error} กรุณาโทรสายด่วนหากยังส่งไม่ได้",
-    genericError: "ยังส่งไม่สำเร็จ",
-    sentTitle: "ส่งถึงระบบแล้ว รอทีมกู้ภัยรับเคส",
-    yourCaseCode: "รหัสเคสของคุณ",
-    noteCaseCode: "โปรดจดรหัสเคสและเปิดเสียงโทรศัพท์ไว้",
-    acknowledge: "รับทราบ",
-    viewAndTrack: "ดูรายละเอียดและติดตามเคส",
-  },
+  offline: OFFLINE_TEXT_TH.offline,
   sent: {
     title: "ส่งถึงระบบแล้ว",
     subtitle: "ตอนนี้รอทีมกู้ภัยกดรับเคส โปรดเปิดเสียงโทรศัพท์ไว้",

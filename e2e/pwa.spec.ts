@@ -357,6 +357,74 @@ test("TF-86 วัดขนาดหน้าแรกเมื่อมีเ�
   expect(extraBytes).toBeLessThanOrEqual(30_000);
 });
 
+/**
+ * TF-89: หน้าแรกตอนเครื่องมีคิว SOS ออฟไลน์ — คนที่มีคำขอค้างคือคนที่เน็ตแย่ที่สุด
+ * วัด cold load แบบไม่มีคิว กับแบบมีคิวในเครื่อง (รอหน้าคิวเต็มจอขึ้น) ใน context ใหม่ทั้งคู่
+ * ไฟล์ที่โหลดเพิ่มต้องไม่เกิน 30,000 ไบต์ gzip (เดิมราว 89 KB เพราะ chunk ติด zod และข้อความทั้งฟอร์ม)
+ * lease ของคำขอตั้งไว้อนาคต คิวจึงไม่ส่งจริงระหว่างวัด (ไม่สร้างเคส ไม่นับ API)
+ */
+test("TF-89 วัดขนาดหน้าแรกเมื่อมีคิว SOS ในเครื่อง โหลดเพิ่มไม่เกิน 30 KB", async ({
+  browser,
+}, testInfo) => {
+  async function load(withQueue: boolean) {
+    const context = await browser.newContext({ viewport: testInfo.project.use.viewport });
+    await context.addInitScript((withQueue) => {
+      localStorage.setItem("namjaithai-onboarding-seen-v1", "true");
+      if (!withQueue || window.top !== window) return;
+      const request = indexedDB.open("namjaithai-offline-sos", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("queue");
+      request.onsuccess = () =>
+        request.result
+          .transaction("queue", "readwrite")
+          .objectStore("queue")
+          .put(
+            {
+              id: "tf89-size-key",
+              body: JSON.stringify({ phone: "0812345678", incidentType: "FLOOD" }),
+              status: "pending",
+              lastAttempt: new Date().toISOString(),
+              lease: Date.now() + 10 * 60_000,
+            },
+            "current",
+          );
+    }, withQueue);
+    const page = await context.newPage();
+    const files: Promise<{ url: string; bytes: number }>[] = [];
+    page.on("response", (response) => {
+      const type = response.request().resourceType();
+      if (!["document", "script", "stylesheet", "font", "image"].includes(type)) return;
+      files.push(
+        response.body().then((body) => ({
+          url: new URL(response.url()).pathname,
+          bytes:
+            type === "font" || (type === "image" && !response.url().endsWith(".svg"))
+              ? body.length
+              : gzipSync(body).length,
+        })),
+      );
+    });
+    await page.goto("/", { waitUntil: "load" });
+    await expect(page.getByRole("link", { name: /ไม่ต้องสมัคร/ })).toBeVisible();
+    if (withQueue)
+      await expect(
+        page.getByRole("heading", { name: "บันทึกไว้ในเครื่องแล้ว — ยังไม่ถึงทีมกู้ภัย" }),
+      ).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const loaded = await Promise.all(files);
+    await context.close();
+    return loaded;
+  }
+
+  const cold = await load(false);
+  const withQueue = await load(true);
+  const coldUrls = new Set(cold.map((file) => file.url));
+  const extra = withQueue.filter((file) => !coldUrls.has(file.url));
+  const extraBytes = extra.reduce((total, file) => total + file.bytes, 0);
+  const total = withQueue.reduce((sum, file) => sum + file.bytes, 0);
+  console.log(`Home with offline queue: ${total} bytes (+${extraBytes} from cold load)`, extra);
+  expect(extraBytes).toBeLessThanOrEqual(30_000);
+});
+
 test("TF-15 เก็บคำขอออฟไลน์และส่งรหัสเดิมเมื่อกลับมาออนไลน์", async ({
   page,
   context,

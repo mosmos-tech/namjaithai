@@ -3,6 +3,7 @@ import { SOS_TEXT_EN } from "../../features/sos/sos-text.en";
 import { needLabelEn, waterLevelLabelEn } from "../domain/enums";
 import { FLOOD_DURING_TIPS_EN } from "../domain/incidents/flood";
 import { CASE_BAR_TEXT_EN } from "./case-bar-text";
+import { OFFLINE_TEXT_EN } from "./offline-text";
 import type { ReporterText } from "./reporter-text";
 
 /**
@@ -15,7 +16,7 @@ export const REPORTER_TEXT_EN: ReporterText = {
   common: {
     loading: "Loading...",
     slowLoadHelp: "If the website is slow, call 1669 or send an SMS right away",
-    call1669: "Call 1669",
+    call1669: OFFLINE_TEXT_EN.call1669,
     sendSms: "Send SMS",
     smsBody: "Emergency, I need help. Please call me back.",
     callNumber: "Call {number}",
@@ -304,38 +305,7 @@ export const REPORTER_TEXT_EN: ReporterText = {
     submitting: "Sending request...",
     submit: "Request help now",
   },
-  offline: {
-    barBlocked: "Your request was not sent — tap to see how to get help",
-    barPhotos: "Request sent, sending photos — tap for details",
-    barPending: "1 request waiting to be sent — tap for details",
-    blockedTitle: "Your request was not sent — it has not reached a rescue team",
-    blockedDefaultError: "The system could not accept this request",
-    blockedHelp: "Please call a hotline or send an SMS for help right now",
-    call1784: "Call 1784",
-    sendBySms: "Send by SMS",
-    smsToSystemHint:
-      "Works without internet. Send the message without editing it and the system will reply with your case code.",
-    smsToContactHint:
-      "Opens your messages app with your location so you can send it to family or someone who can help",
-    retrying: "Trying to send…",
-    retry: "Try sending again",
-    discard: "Delete this request and fill in a new one",
-    backToSite: "Back to the website",
-    pendingPhotosTitle: "Your request reached the system — sending photos",
-    pendingTitle: "Saved on this device — it has not reached a rescue team yet",
-    pendingHelp:
-      "It will be sent automatically when you are back online. If you need help urgently, please call a hotline.",
-    caseCode: "Case code: {code}",
-    keepOpen: "Keep this page open until it has been sent",
-    lastAttempt: "Last attempt: {time}",
-    errorSuffix: "{error}. Please call a hotline if it still cannot be sent.",
-    genericError: "Not sent yet",
-    sentTitle: "Received by the system — waiting for a rescue team to accept",
-    yourCaseCode: "Your case code",
-    noteCaseCode: "Please write down your case code and keep your phone sound on",
-    acknowledge: "OK",
-    viewAndTrack: "View details and track the case",
-  },
+  offline: OFFLINE_TEXT_EN.offline,
   sent: {
     title: "Your request was received",
     subtitle: "Now waiting for a rescue team to accept the case. Please keep your phone sound on.",
