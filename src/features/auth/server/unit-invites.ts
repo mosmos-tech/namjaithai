@@ -1,14 +1,49 @@
+import { unitDisplayName } from "@/lib/domain";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AppUser } from "./app-user";
 
-export type InviteUnit = { id: string; name: string };
+export type InviteUnit = {
+  id: string;
+  name: string;
+  label: string;
+  province: string;
+  isDemo: boolean;
+};
+
+export type InviteUnitRow = {
+  id: string;
+  name: string;
+  branch_name: string | null;
+  district: string | null;
+  province: string;
+  source: string;
+  organizations: { name: string } | null;
+};
+
+const INVITE_UNIT_FIELDS = "id, name, branch_name, district, province, source, organizations(name)";
+
+export function toInviteUnit(unit: InviteUnitRow): InviteUnit {
+  return {
+    id: unit.id,
+    name: unit.name,
+    label: unitDisplayName({ ...unit, organization: unit.organizations?.name }),
+    province: unit.province,
+    isDemo: unit.source === "DEMO",
+  };
+}
 
 export async function manageableUnits(user: AppUser): Promise<InviteUnit[]> {
   const admin = createAdminClient();
   if (user.role === "ADMIN") {
-    const { data, error } = await admin.from("units").select("id, name").eq("is_active", true).order("name");
+    const { data, error } = await admin
+      .from("units")
+      .select(INVITE_UNIT_FIELDS)
+      .eq("is_active", true)
+      .order("province")
+      .order("name")
+      .returns<InviteUnitRow[]>();
     if (error) throw error;
-    return data ?? [];
+    return (data ?? []).map(toInviteUnit);
   }
   if (user.role !== "UNIT_LEAD") return [];
 
@@ -21,9 +56,16 @@ export async function manageableUnits(user: AppUser): Promise<InviteUnit[]> {
   if (membershipError) throw membershipError;
   const ids = [...new Set((memberships ?? []).map((membership) => membership.unit_id))];
   if (!ids.length) return [];
-  const { data, error } = await admin.from("units").select("id, name").in("id", ids).eq("is_active", true).order("name");
+  const { data, error } = await admin
+    .from("units")
+    .select(INVITE_UNIT_FIELDS)
+    .in("id", ids)
+    .eq("is_active", true)
+    .order("province")
+    .order("name")
+    .returns<InviteUnitRow[]>();
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map(toInviteUnit);
 }
 
 export async function isValidInvite(token: string): Promise<boolean> {

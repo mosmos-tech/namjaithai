@@ -1,8 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { UnitPicker } from "@/features/units/components/UnitPicker";
 
-type Unit = { id: string; name: string };
+type Unit = {
+  id: string;
+  name: string;
+  label?: string;
+  province?: string;
+  isDemo?: boolean;
+};
 type Invite = {
   id: string;
   unit_id: string;
@@ -88,33 +95,49 @@ export function UnitInvitePanel() {
     setMessage("คัดลอกลิงก์แล้ว");
   }
 
-  const unitName = (id: string) => units.find((unit) => unit.id === id)?.name ?? "หน่วย";
+  const unitName = (id: string) => {
+    const unit = units.find((item) => item.id === id);
+    return unit?.label ?? unit?.name ?? "หน่วย";
+  };
 
   return (
-    <section className="bg-bg-surface border-border-default mt-6 rounded-2xl border p-5 sm:p-7">
+    <section
+      aria-labelledby="unit-invite-heading"
+      className="bg-bg-surface border-border-default mt-6 rounded-2xl border p-5 sm:p-7"
+    >
       <div>
-        <h2 className="font-heading text-text-primary text-xl font-bold">ลิงก์เชิญกู้ภัยผ่าน LINE</h2>
+        <h2 id="unit-invite-heading" className="font-heading text-text-primary text-xl font-bold">
+          ลิงก์เชิญกู้ภัยผ่าน LINE
+        </h2>
         <p className="text-text-secondary mt-1">ผู้รับลิงก์ยืนยันตัวตนด้วย LINE ได้ทันที ไม่ต้องกรอกใบสมัคร</p>
       </div>
       {units.length === 0 ? (
         <p className="text-text-secondary mt-5 rounded-xl bg-slate-50 p-4">ยังไม่มีหน่วยที่คุณจัดการได้</p>
       ) : (
         <form onSubmit={createInvite} className="mt-5 grid gap-4 sm:grid-cols-2">
-          <label className="text-text-primary flex flex-col gap-2 font-medium">
-            หน่วย
-            <select className="border-border-strong min-h-12 rounded-lg border bg-white px-3" value={unitId} onChange={(event) => setUnitId(event.target.value)}>
-              {units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
-            </select>
-          </label>
-          <label className="text-text-primary flex flex-col gap-2 font-medium">
+          {/* TF-92: ใช้ UnitPicker เดียวกับ /unit/dashboard (TF-71) เพื่อไม่ให้ select ชื่อหน่วยยาวดันหน้า 360px ล้นจอ */}
+          <div className="min-w-0 sm:col-span-2">
+            <UnitPicker
+              label="หน่วย"
+              value={unitId}
+              onChange={setUnitId}
+              options={units.map((unit) => ({
+                id: unit.id,
+                label: unit.label ?? unit.name,
+                province: unit.province ?? "",
+                isDemo: unit.isDemo ?? false,
+              }))}
+            />
+          </div>
+          <label className="text-text-primary flex min-w-0 flex-col gap-2 font-medium">
             จำนวนผู้สมัครสูงสุด
-            <input className="border-border-strong min-h-12 rounded-lg border bg-white px-3" type="number" min="1" max="500" required value={maxUses} onChange={(event) => setMaxUses(event.target.value)} />
+            <input className="border-border-strong min-h-12 w-full min-w-0 rounded-lg border bg-white px-3" type="number" min="1" max="500" required value={maxUses} onChange={(event) => setMaxUses(event.target.value)} />
           </label>
-          <label className="text-text-primary flex flex-col gap-2 font-medium">
+          <label className="text-text-primary flex min-w-0 flex-col gap-2 font-medium">
             หมดอายุวันที่และเวลา
-            <input className="border-border-strong min-h-12 rounded-lg border bg-white px-3" type="datetime-local" required value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />
+            <input className="border-border-strong min-h-12 w-full min-w-0 rounded-lg border bg-white px-3" type="datetime-local" required value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} />
           </label>
-          <div className="flex items-end">
+          <div className="flex items-end sm:col-span-2">
             <button disabled={busy || !unitId} className="font-heading bg-primary-600 min-h-12 w-full rounded-full px-5 font-semibold text-white disabled:opacity-50 sm:w-auto">
               {busy ? "กำลังบันทึก…" : "สร้างลิงก์สมัคร"}
             </button>
@@ -129,7 +152,7 @@ export function UnitInvitePanel() {
             return (
               <li key={invite.id} className="border-border-default flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <p className="font-semibold text-text-primary">{unitName(invite.unit_id)}</p>
+                  <p className="font-semibold break-words text-text-primary">{unitName(invite.unit_id)}</p>
                   <p className="text-text-secondary text-sm">ใช้แล้ว {invite.used_count}/{invite.max_uses} · หมดอายุ {new Date(invite.expires_at).toLocaleString("th-TH")}</p>
                   <p className="text-text-secondary mt-1 break-all text-xs">/join/{invite.token}</p>
                 </div>

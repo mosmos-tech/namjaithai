@@ -130,7 +130,7 @@ export function AdminManagement() {
             });
           }}
         >
-          <label>
+          <label className="min-w-0">
             ชื่อหน่วย
             <input
               className={inputClass}
@@ -140,7 +140,7 @@ export function AdminManagement() {
               onChange={(event) => setUnitName(event.target.value)}
             />
           </label>
-          <label>
+          <label className="min-w-0">
             จังหวัด
             <select
               className={inputClass}
@@ -153,7 +153,7 @@ export function AdminManagement() {
               ))}
             </select>
           </label>
-          <label>
+          <label className="min-w-0">
             หัวหน้าหน่วย
             <select
               aria-label="หัวหน้าหน่วย"
@@ -242,7 +242,7 @@ export function AdminManagement() {
           <p className="mt-3">ยังไม่มีหน่วย</p>
         ) : (
           <div className="mt-4 grid gap-4">
-            <label>
+            <label className="min-w-0">
               เลือกหน่วย
               <select
                 aria-label="เลือกหน่วย"
@@ -272,7 +272,7 @@ export function AdminManagement() {
                 (ODbL)
               </p>
             )}
-            <label>
+            <label className="min-w-0">
               แต่งตั้งหัวหน้า
               <select
                 aria-label="แต่งตั้งหัวหน้า"

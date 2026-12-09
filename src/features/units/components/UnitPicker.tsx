@@ -19,16 +19,17 @@ export type UnitPickerOption = {
 const MAX_SHOWN = 100;
 
 /**
- * ตัวเลือกหน่วย (TF-61 / TF-71) ใช้ร่วมกันใน /units และ /unit/dashboard
- * - ปุ่มแสดงชื่อหน่วยเต็ม ขึ้นบรรทัดใหม่ได้ ไม่ถูกตัดบนจอ 375px (select ของเบราว์เซอร์ตัดชื่อยาว)
+ * ตัวเลือกหน่วย (TF-61 / TF-71 / TF-92) ใช้ร่วมกันใน /units, /unit/dashboard และฟอร์มสร้างลิงก์สมัคร
+ * - ปุ่มแสดงชื่อหน่วยเต็ม ขึ้นบรรทัดใหม่ได้ ไม่ถูกตัดบนจอ 360–375px (select ของเบราว์เซอร์ตัดชื่อยาว)
  * - กดแล้วเปิดช่องค้นหา + รายการจัดกลุ่มตามจังหวัด (ARIA combobox + listbox)
  * - แป้นพิมพ์: ↑↓ เลื่อน · Enter เลือก · Esc ปิด · Home/End ต้น/ท้ายรายการ
- * - name = ใส่ค่าในฟอร์ม (hidden input) · navigatePrefix = เลือกแล้วไปหน้าของหน่วยนั้น
+ * - name = ใส่ค่าในฟอร์ม (hidden input) · onChange = คุมค่าจาก state ภายนอก · navigatePrefix = เลือกแล้วไปหน้าของหน่วยนั้น
  */
 export function UnitPicker({
   label,
   options,
   value,
+  onChange,
   name,
   navigatePrefix,
   placeholder,
@@ -37,6 +38,7 @@ export function UnitPicker({
   label: string;
   options: UnitPickerOption[];
   value?: string;
+  onChange?: (id: string) => void;
   name?: string;
   navigatePrefix?: string;
   placeholder?: string;
@@ -46,7 +48,8 @@ export function UnitPicker({
   const resolvedPlaceholder = placeholder ?? t.pickerDefaultPlaceholder;
   const router = useRouter();
   const id = useId();
-  const [selectedId, setSelectedId] = useState(value ?? "");
+  const [internalId, setInternalId] = useState(value ?? "");
+  const selectedId = onChange ? (value ?? "") : internalId;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -74,7 +77,8 @@ export function UnitPicker({
   }
 
   function choose(option: UnitPickerOption) {
-    setSelectedId(option.id);
+    if (!onChange) setInternalId(option.id);
+    onChange?.(option.id);
     close(true);
     if (navigatePrefix) router.push(`${navigatePrefix}${option.id}`);
   }
@@ -91,6 +95,7 @@ export function UnitPicker({
       if (flat[activeIndex]) choose(flat[activeIndex]);
       return;
     }
+    if (last < 0) return;
     const next =
       event.key === "ArrowDown"
         ? Math.min(last, activeIndex + 1)
@@ -184,7 +189,7 @@ export function UnitPicker({
                         current === activeIndex ? "bg-primary-50 outline-primary-600 outline-2" : ""
                       } ${option.id === selectedId ? "font-semibold" : ""}`}
                     >
-                      <span className="min-w-0">{option.label}</span>
+                      <span className="min-w-0 max-w-full break-words">{option.label}</span>
                       {option.isDemo && (
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
                           {t.demoBadge}
