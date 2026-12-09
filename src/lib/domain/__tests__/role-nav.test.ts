@@ -3,7 +3,10 @@ import { navigationForRole, requiredRolesForPath, type UserRole } from "../roles
 
 describe("TF-75 เมนูตามบทบาท", () => {
   it.each([
-    ["ADMIN", ["/admin", "/admin/cases", "/admin/audit", "/rescue/map", "/units"]],
+    [
+      "ADMIN",
+      ["/admin", "/admin/cases", "/admin/audit", "/rescue/map", "/units", "/unit/dashboard"],
+    ],
     ["UNIT_LEAD", ["/rescue/map", "/rescue/cases", "/rescue/my-tasks", "/unit", "/unit/dashboard"]],
     ["RESCUER", ["/rescue/map", "/rescue/cases", "/rescue/my-tasks", "/unit/dashboard"]],
   ] as const)("แสดงเมนู %s ตามสิทธิ์", (role, paths) => {

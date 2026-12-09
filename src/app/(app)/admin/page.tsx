@@ -20,12 +20,25 @@ export default function Page({ searchParams }: PageProps<"/admin">) {
         denied={searchParams.then((p) => p.denied === "1")}
       >
         <AdminStats searchParams={searchParams} />
+        {/* TF-91: ทางลัดไปผลงานหน่วย ต่อจากสถิติ (เดิมเป็นลิงก์เล็กใต้คิวตรวจผลงานที่ยาวตามจำนวนเคส) */}
+        <section
+          aria-labelledby="unit-dashboard-shortcut-heading"
+          className="flex flex-col gap-3 rounded-[14px] border p-4"
+        >
+          <h2 id="unit-dashboard-shortcut-heading" className="font-heading text-xl font-semibold">
+            ผลงานหน่วย
+          </h2>
+          <p className="text-text-secondary">ดูตัวเลขสรุปและกราฟช่วยสำเร็จรายเดือนของแต่ละหน่วย</p>
+          <Link
+            href="/unit/dashboard"
+            className="bg-primary-600 inline-flex min-h-12 items-center justify-center self-start rounded-full px-6 font-semibold text-white"
+          >
+            ดูผลงานหน่วย
+          </Link>
+        </section>
         <LineDeliveryNotice />
         <LeadConfirmationQueue />
         <PerformanceReviewQueue />
-        <Link href="/unit/dashboard" className="inline-flex min-h-12 items-center underline">
-          ผลงานหน่วย
-        </Link>
         <AdminManagement />
         <UnitInvitePanel />
       </SignedInShell>
