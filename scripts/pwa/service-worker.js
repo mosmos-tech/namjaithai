@@ -18,6 +18,12 @@ const PAGES = [
   "/en/hotlines",
   "/en/survival",
 ];
+// TF-90: path ที่ redirect ตอนออนไลน์ — ห้ามใส่ใน PAGES (install ปฏิเสธ response ที่ redirect)
+// ตอนออฟไลน์คืน redirect ไปหน้าเป้าหมายที่ precache ไว้แล้วแทน
+const OFFLINE_REDIRECTS = {
+  "/en": "/en/request",
+  "/en/": "/en/request",
+};
 const PUBLIC_ASSETS = [
   "/favicon.ico",
   "/manifest.webmanifest",
@@ -119,17 +125,36 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
-  if (request.mode === "navigate" && PAGES.includes(url.pathname) && !url.search) {
-    event.respondWith(
-      (async () => {
-        try {
-          return await fetch(request);
-        } catch {
-          const cached = await (await caches.open(CACHE)).match(url.pathname);
-          return cached || Response.error();
-        }
-      })(),
-    );
+  if (request.mode === "navigate" && !url.search) {
+    if (PAGES.includes(url.pathname)) {
+      event.respondWith(
+        (async () => {
+          try {
+            return await fetch(request);
+          } catch {
+            const cached = await (await caches.open(CACHE)).match(url.pathname);
+            return cached || Response.error();
+          }
+        })(),
+      );
+      return;
+    }
+    const redirectTarget = OFFLINE_REDIRECTS[url.pathname];
+    if (redirectTarget) {
+      event.respondWith(
+        (async () => {
+          try {
+            return await fetch(request);
+          } catch {
+            const cached = await (await caches.open(CACHE)).match(redirectTarget);
+            return cached
+              ? Response.redirect(new URL(redirectTarget, self.location.origin).href, 302)
+              : Response.error();
+          }
+        })(),
+      );
+      return;
+    }
   }
   // RSC fetches remain network-only. Next falls back to a full navigation when
   // these fail offline, which uses the matching cached HTML above.

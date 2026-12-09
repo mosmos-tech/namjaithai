@@ -5,8 +5,12 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // TF-66: หน้าเลือกประเภทเหตุ (TF-46) รวมเข้าขั้นที่ 1 ของฟอร์มแล้ว — ลิงก์เก่าพาไปฟอร์มเลย
+  // TF-90: เปิด /en พาไปฟอร์มภาษาอังกฤษ (/en/request) เหมือนปุ่ม EN บนหน้าแรก ไม่เป็น 404
   async redirects() {
-    return [{ source: "/incidents", destination: "/request", permanent: false }];
+    return [
+      { source: "/incidents", destination: "/request", permanent: false },
+      { source: "/en", destination: "/en/request", permanent: false },
+    ];
   },
   async headers() {
     return [

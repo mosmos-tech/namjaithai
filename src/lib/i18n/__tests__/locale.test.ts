@@ -185,6 +185,20 @@ describe("TF-63 dictionary", () => {
     const pages = JSON.parse(`[${match![1].replace(/,\s*$/, "")}]`) as string[];
     expect(pages).toContain("/survival");
     expect(pages).toContain("/en/survival");
+    // TF-90: /en redirect ไป /en/request จึงต้องไม่อยู่ใน PAGES (SW install ปฏิเสธ redirect)
+    expect(pages).not.toContain("/en");
+    expect(pages).toContain("/en/request");
+    expect(sw).toMatch(/"\/en":\s*"\/en\/request"/);
+  });
+
+  it("TF-90 next.config.ts redirect /en ไป /en/request", async () => {
+    const { default: nextConfig } = await import("../../../../next.config");
+    const redirects = await nextConfig.redirects?.();
+    expect(redirects).toContainEqual({
+      source: "/en",
+      destination: "/en/request",
+      permanent: false,
+    });
   });
 });
 
