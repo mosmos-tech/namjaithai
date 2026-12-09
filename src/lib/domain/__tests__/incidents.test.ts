@@ -313,3 +313,20 @@ describe("ทะเบียนประเภทเหตุ (TF-49)", () => {
   });
 });
 
+
+describe("TF-73: เนื้อหาหลังผู้เชี่ยวชาญตรวจ", () => {
+  it("อุบัติเหตุทางถนนไม่มีสัญญาณอันตรายที่ถามซ้ำกับคำถาม isTrapped", () => {
+    const road = INCIDENT_REGISTRY[IncidentType.ROAD_ACCIDENT];
+    expect(road.dangerSigns.map((s) => s.key)).not.toContain("TRAPPED_IN_VEHICLE");
+    expect(road.questions.some((q) => q.key === "isTrapped")).toBe(true);
+  });
+
+  it("ทุกประเภทเหตุ: สัญญาณอันตรายไม่ซ้ำกันในประเภทเดียวกัน (รหัส ไทย อังกฤษ)", () => {
+    for (const type of ALL_TYPES) {
+      const signs = INCIDENT_REGISTRY[type].dangerSigns;
+      expect(new Set(signs.map((s) => s.key)).size, type).toBe(signs.length);
+      expect(new Set(signs.map((s) => s.label.th)).size, type).toBe(signs.length);
+      expect(new Set(signs.map((s) => s.label.en)).size, type).toBe(signs.length);
+    }
+  });
+});

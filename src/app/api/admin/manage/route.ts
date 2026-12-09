@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
       .order("name")
       .limit(300),
     db.from("unit_capabilities").select("unit_id,capability"),
-    db.from("incident_types").select("code,is_enabled").order("sort_order"),
+    db.from("incident_types").select("code,is_enabled,content_approved").order("sort_order"),
     db.from("provinces").select("name_th").order("name_th"),
   ]);
   if ([users, units, capabilities, incidents, provinces].some((result) => result.error))
