@@ -1,5 +1,6 @@
 export * from "./enums";
 export * from "./case-status";
+export * from "./case-completion";
 export * from "./priority";
 export * from "./sos-schema";
 export * from "./geo";

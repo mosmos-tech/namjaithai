@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { caseCompletionSchema } from "../case-completion";
 import {
   canTransition,
-  caseCompletionSchema,
   CaseStatus,
   RESCUER_NEXT_STATUS,
   type CaseTransitionMode,

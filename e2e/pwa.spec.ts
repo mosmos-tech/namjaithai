@@ -301,6 +301,62 @@ test("วัดขนาดหน้าแรกแบบ cold load รวมฟ
   expect(compressed).toBeLessThanOrEqual(150_000);
 });
 
+/**
+ * TF-86: หน้าแรกตอนเครื่องมีเคสที่ส่งไว้ (แถบเคสของฉัน TF-81) — คนที่เพิ่งส่ง SOS อยู่ในเหตุการณ์และเน็ตช้า
+ * วัด cold load แบบไม่มีเคส กับแบบมีเคสในเครื่อง (รอแถบเคสขึ้นและไม่มีคำขอค้าง) ใน context ใหม่ทั้งคู่
+ * ไฟล์ที่โหลดเพิ่มต้องไม่เกิน 30,000 ไบต์ gzip (เดิมราว 90 KB เพราะ chunk ติด zod และข้อความทั้งฟอร์ม)
+ */
+test("TF-86 วัดขนาดหน้าแรกเมื่อมีเคสในเครื่อง โหลดเพิ่มไม่เกิน 30 KB", async ({
+  browser,
+}, testInfo) => {
+  async function load(withCase: boolean) {
+    const context = await browser.newContext({ viewport: testInfo.project.use.viewport });
+    await context.addInitScript((withCase) => {
+      localStorage.setItem("namjaithai-onboarding-seen-v1", "true");
+      if (withCase)
+        localStorage.setItem(
+          "namjaithai:confirmation-cases",
+          JSON.stringify([
+            { caseCode: "FL-2612-0086", trackingToken: "t".repeat(32), lastStatus: "EN_ROUTE" },
+          ]),
+        );
+    }, withCase);
+    const page = await context.newPage();
+    // สถานะเคสมาจาก API (ไม่นับขนาด) — ตอบเองให้แถบเคสขึ้นแน่นอนโดยไม่ต้องมีเคสจริง
+    await page.route("**/api/track/**", (route) => route.fulfill({ json: { status: "EN_ROUTE" } }));
+    const files: Promise<{ url: string; bytes: number }>[] = [];
+    page.on("response", (response) => {
+      const type = response.request().resourceType();
+      if (!["document", "script", "stylesheet", "font", "image"].includes(type)) return;
+      files.push(
+        response.body().then((body) => ({
+          url: new URL(response.url()).pathname,
+          bytes:
+            type === "font" || (type === "image" && !response.url().endsWith(".svg"))
+              ? body.length
+              : gzipSync(body).length,
+        })),
+      );
+    });
+    await page.goto("/", { waitUntil: "load" });
+    await expect(page.getByRole("link", { name: /ไม่ต้องสมัคร/ })).toBeVisible();
+    if (withCase) await expect(page.getByTestId("my-case-bar")).toContainText("FL-2612-0086");
+    await page.waitForLoadState("networkidle");
+    const loaded = await Promise.all(files);
+    await context.close();
+    return loaded;
+  }
+
+  const cold = await load(false);
+  const withCase = await load(true);
+  const coldUrls = new Set(cold.map((file) => file.url));
+  const extra = withCase.filter((file) => !coldUrls.has(file.url));
+  const extraBytes = extra.reduce((total, file) => total + file.bytes, 0);
+  const total = withCase.reduce((sum, file) => sum + file.bytes, 0);
+  console.log(`Home with stored case: ${total} bytes (+${extraBytes} from cold load)`, extra);
+  expect(extraBytes).toBeLessThanOrEqual(30_000);
+});
+
 test("TF-15 เก็บคำขอออฟไลน์และส่งรหัสเดิมเมื่อกลับมาออนไลน์", async ({
   page,
   context,

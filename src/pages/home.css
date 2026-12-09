@@ -27,11 +27,13 @@
 @source "../features/sos/components/HomeConfirmationLoader.tsx";
 @source "../features/sos/components/OfflineSosHomeSupport.tsx";
 @source "../features/sos/components/OfflineSosSupport.tsx";
+@source "../features/sos/components/case-bar-locale.ts";
 @source "../features/sos/device-cases.ts";
 @source "../features/sos/offline-queue-core.js";
 @source "../features/sos/sent-case.ts";
 @source "../features/sos/sos-text.ts";
 @source "../lib/domain/case-claim.ts";
+@source "../lib/domain/case-completion.ts";
 @source "../lib/domain/case-export.ts";
 @source "../lib/domain/case-status.ts";
 @source "../lib/domain/case-transfer.ts";
@@ -61,6 +63,7 @@
 @source "../lib/domain/sos-schema.ts";
 @source "../lib/domain/team-location.ts";
 @source "../lib/domain/thai-date.ts";
+@source "../lib/domain/tracking-path.ts";
 @source "../lib/domain/tracking.ts";
 @source "../lib/domain/triage.ts";
 @source "../lib/domain/unit-directory.ts";
@@ -69,6 +72,7 @@
 @source "../lib/domain/zod-locale.ts";
 @source "../lib/env-banner.ts";
 @source "../lib/i18n/I18nProvider.tsx";
+@source "../lib/i18n/case-bar-text.ts";
 @source "../lib/i18n/locale.ts";
 @source "../lib/i18n/reporter-text.ts";
 @source "../lib/supabase/pages.ts";
