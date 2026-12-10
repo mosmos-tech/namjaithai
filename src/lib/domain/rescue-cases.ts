@@ -16,7 +16,8 @@ export const rescueCaseSortLabel: Record<RescueCaseSort, string> = {
   WAITING: "รอนานก่อน",
 };
 
-// สถานะที่ยังไม่ปิด (รายการเคสแสดงเฉพาะสถานะเหล่านี้) — คำสำหรับฝั่งกู้ภัย
+// สถานะที่ยังไม่ปิด — คำสำหรับฝั่งกู้ภัย ใช้กับงานของฉัน/หน้ารายละเอียดเคส/ไฟล์ส่งออก
+// รายการเคสและแผนที่ (list_rescue_cases) แสดงแค่ NEW–ON_SITE: เคสรอผู้แจ้งยืนยันไม่ใช่งานที่กู้ภัยคนอื่นต้องหยิบ (TF-96)
 export const openCaseStatusLabel: Partial<Record<CaseStatus, string>> = {
   NEW: "รอรับเคส",
   ACCEPTED: "รับเคสแล้ว",
