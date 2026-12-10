@@ -74,3 +74,12 @@ export async function deleteAccount(account: TestAccount) {
   await db.from("users").update({ status: "SUSPENDED", line_user_id: null }).eq("id", account.id);
   await db.auth.admin.deleteUser(account.authId);
 }
+
+// Supabase client ที่ล็อกอินเป็นบัญชีนั้น (เรียก RPC ผ่าน RLS เหมือนหน้าเว็บ)
+export function clientOf(account: TestAccount) {
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { cookies: { getAll: () => account.cookies, setAll: () => undefined } },
+  );
+}

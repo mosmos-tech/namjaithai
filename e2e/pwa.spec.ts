@@ -3,6 +3,7 @@ import { saveEvidence } from "./helpers/evidence";
 import { gzipSync } from "node:zlib";
 import { goToStep5 } from "./helpers/sos";
 import { adminDb, closeTestCases, randomPhone } from "./helpers/db";
+import { applySession, createAccount } from "./helpers/accounts";
 import { stylesheetPaths, unstyledClasses } from "./helpers/styles";
 
 async function offlineReady(page: Page) {
@@ -910,3 +911,126 @@ async function closeCaseByCode(caseCode: string) {
   const { data } = await adminDb().from("cases").select("id").eq("case_code", caseCode).single();
   if (data) await closeTestCases([data.id]);
 }
+
+/**
+ * TF-96 ข้อ 6: ส่ง SOS ตอนออฟไลน์ → กลับมาออนไลน์ → เคสเข้าระบบจริง → กู้ภัยเห็นในรายการและกดรับ
+ * → ผู้แจ้งเห็นสถานะเดียวกันทั้งหน้าติดตามและแถบเคสของฉัน (ตารางเส้นทางทั้งหมดอยู่ใน tf96-full-system.spec.ts)
+ * พิกัดสุ่มภาคกลาง จึงสร้างหน่วยหลังรู้จังหวัดของเคส (แบบ tf39-full-journey)
+ */
+test("TF-96 ส่ง SOS ออฟไลน์ กลับมาออนไลน์แล้วเคสเข้าระบบ กู้ภัยรับได้ และผู้แจ้งเห็นสถานะตรงกัน", async ({
+  page,
+  context,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const db = adminDb();
+  const tag = `TF96P${test.info().project.name[0]}${crypto.randomUUID().slice(0, 6)}`;
+  await context.route("**/api/cases", (route) =>
+    route.continue({
+      headers: {
+        ...route.request().headers(),
+        "x-forwarded-for": `10.96.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`,
+      },
+    }),
+  );
+  await offlineReady(page);
+  await page.goto("/request");
+  await page.getByRole("radio", { name: "อยู่ที่จุดเกิดเหตุ", exact: true }).click();
+  await goToStep5(page);
+  await page.getByPlaceholder("เช่น สมชาย ใจดี (หรือชื่อเล่น)").fill(`${tag} ผู้แจ้ง`);
+  await page.getByPlaceholder("เช่น 0812345678 หรือ 081-234-5678").fill(randomPhone());
+  await page.getByRole("checkbox", { name: /^ยินยอมให้ใช้ข้อมูลเพื่อ/ }).check();
+  await page.getByRole("checkbox", { name: /^ยินยอมให้ใช้ข้อมูลสุขภาพ/ }).check();
+
+  // 1) ออฟไลน์: เก็บไว้ในเครื่อง ยังไม่ถึงทีม
+  await context.setOffline(true);
+  await page.getByTestId("step5-submit-button").click();
+  await expect(
+    page.getByRole("heading", { name: /บันทึกไว้ในเครื่องแล้ว — ยังไม่ถึงทีมกู้ภัย/ }),
+  ).toBeVisible();
+  const queuedId = await page.evaluate(async () => {
+    const idb = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("namjaithai-offline-sos");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return await new Promise<string>((resolve, reject) => {
+      const req = idb.transaction("queue").objectStore("queue").get("current");
+      req.onsuccess = () => resolve(req.result.id);
+      req.onerror = () => reject(req.error);
+    });
+  });
+
+  // 2) กลับมาออนไลน์: คิวส่งเข้า API จริงหนึ่งเคส
+  await context.setOffline(false);
+  await expect(page.getByRole("heading", { name: "ส่งถึงระบบแล้ว รอทีมกู้ภัยรับเคส" })).toBeVisible(
+    { timeout: 30000 },
+  );
+  const { data: sent } = await db
+    .from("cases")
+    .select("id, case_code, province")
+    .eq("idempotency_key", queuedId)
+    .throwOnError();
+  expect(sent).toHaveLength(1);
+  const item = sent![0];
+
+  const rescuer = await createAccount({ displayName: `${tag} กู้ภัย`, role: "RESCUER" });
+  const { data: unit } = await db
+    .from("units")
+    .insert({ name: `${tag} หน่วย`, province: item.province })
+    .select("id")
+    .single()
+    .throwOnError();
+  const rescuerContext = await browser.newContext({ ...test.info().project.use });
+  try {
+    await db
+      .from("unit_members")
+      .insert({
+        unit_id: unit!.id,
+        user_id: rescuer.id,
+        role_in_unit: "MEMBER",
+        status: "APPROVED",
+      })
+      .throwOnError();
+
+    // 3) ผู้แจ้งไปหน้าติดตาม: รอทีมรับเคส
+    await page.getByRole("link", { name: "ดูรายละเอียดและติดตามเคส" }).click();
+    await expect(page).toHaveURL(/\/sos\/sent$/);
+    await page
+      .getByTestId("sent-case-card")
+      .getByRole("link", { name: "ติดตามเคส", exact: true })
+      .click();
+    const title = page.getByTestId("track-panel").getByRole("heading", { level: 1 });
+    await expect(title).toHaveText("กำลังหาทีมกู้ภัยที่ใกล้คุณที่สุด");
+    const trackUrl = page.url();
+
+    // 4) กู้ภัยในจังหวัดของเคสเห็นเคสในรายการ แล้วกดรับจากหน้ารายละเอียด
+    await applySession(rescuerContext, rescuer);
+    const rescue = await rescuerContext.newPage();
+    await rescue.goto("/rescue/cases");
+    await expect(
+      rescue.getByTestId("rescue-case-card").filter({ hasText: item.case_code }),
+    ).toContainText("รอรับเคส");
+    await rescue.goto(`/rescue/cases/${item.id}`);
+    await rescue.getByRole("button", { name: "รับเคสนี้" }).click();
+    await expect(rescue.getByText("สถานะ: รับเคสแล้ว")).toBeVisible();
+
+    // 5) ผู้แจ้งเห็นสถานะเดียวกันทั้งหน้าติดตามและแถบเคสของฉัน
+    await page.goto(trackUrl);
+    await expect(title).toHaveText("ทีมกู้ภัยรับเคสของคุณแล้ว");
+    await page.goto("/");
+    const bar = page.getByTestId("my-case-bar");
+    await expect(bar).toContainText(`เคสของคุณ ${item.case_code}`);
+    await expect(bar).toContainText("รับเคสแล้ว");
+    expect(
+      await db.from("cases").select("status, assigned_rescuer_id").eq("id", item.id).single(),
+    ).toMatchObject({
+      data: { status: "ACCEPTED", assigned_rescuer_id: rescuer.id },
+    });
+  } finally {
+    await rescuerContext.close();
+    await closeTestCases([item.id]);
+    await db.from("units").update({ is_active: false }).eq("id", unit!.id);
+    await db.from("users").update({ status: "SUSPENDED" }).eq("id", rescuer.id);
+  }
+});
