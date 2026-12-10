@@ -131,9 +131,6 @@ export function AdminCases() {
   }
   return (
     <div className="space-y-5">
-      <Link href="/admin" className="underline">
-        ← กลับห้องสั่งการ
-      </Link>
       <div className="flex flex-wrap gap-2" aria-label="สถานะเคส">
         <button
           className={button}
