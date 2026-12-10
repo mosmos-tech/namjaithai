@@ -41,6 +41,7 @@ export type UseRescueCasesLiveOptions = {
  * React hook สำหรับซิงค์ข้อมูลเคสฝั่งกู้ภัย/แอดมินแบบเรียลไทม์ (TF-27)
  * - เปิด Supabase Realtime (`postgres_changes` บน `public.cases`) เฉพาะ `RESCUER`, `UNIT_LEAD`, `ADMIN`
  * - ถ้า Realtime หลุด/timeout/โควตาเต็ม จะสลับไป poll ทุก 15 วินาที และ catch-up ทันทีเมื่อกลับมา SUBSCRIBED
+ * - TF-97: ระหว่าง SUBSCRIBED ดึงตามสำรองทุก 60 วิ และเมื่อได้ข้อความ system "error"
  * - ใช้หัวข้อ channel ใหม่ทุกครั้งที่ subscribe เพื่อเลี่ยงปัญหา channel ค้างเมื่อ React StrictMode remount
  */
 export function useRescueCasesLive({
@@ -95,6 +96,10 @@ export function useRescueCasesLive({
           })
           .on("postgres_changes", { event: "*", schema: "public", table: "cases" }, () => {
             handlers.onChange();
+          })
+          // TF-97: Realtime แจ้ง error ผ่านข้อความ system (เช่นส่ง event ไม่ทัน) → ดึงตาม
+          .on("system", {}, (payload: { status?: string }) => {
+            handlers.onSystem?.(payload.status ?? "");
           });
         if (listenTeam) {
           channel.on(

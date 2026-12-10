@@ -2,6 +2,8 @@ import {
   RESCUE_POLL_INTERVAL_MS,
   RESCUE_REALTIME_CONNECT_TIMEOUT_MS,
   RESCUE_REALTIME_DEBOUNCE_MS,
+  RESCUE_REALTIME_SAFETY_REFRESH_MS,
+  RESCUE_REALTIME_SYSTEM_ERROR_REFRESH_GAP_MS,
   canUseRealtime,
   type UserRole,
 } from "@/lib/domain";
@@ -21,6 +23,8 @@ export type RescueLiveStatus = {
 export type SubscribeChannelHandlers = {
   onStatus: (status: RealtimeChannelStatus) => void;
   onChange: () => void;
+  /** TF-97: ข้อความ system จาก Realtime ("ok" / "error") */
+  onSystem?: (status: string) => void;
 };
 
 export type ChannelSubscription = {
@@ -38,6 +42,8 @@ export type RescueLiveSyncOptions = {
   pollIntervalMs?: number;
   debounceMs?: number;
   connectTimeoutMs?: number;
+  safetyRefreshMs?: number;
+  systemErrorRefreshGapMs?: number;
 };
 
 export type RescueLiveSyncController = {
@@ -46,6 +52,7 @@ export type RescueLiveSyncController = {
   getStatus: () => RescueLiveStatus;
   handleStatus: (status: RealtimeChannelStatus) => void;
   handleChange: () => void;
+  handleSystem: (status: string) => void;
   handleVisibilityChange: (hidden: boolean) => void;
   handleOffline: () => void;
   handleOnline: () => void;
@@ -59,6 +66,8 @@ export type RescueLiveSyncController = {
  * 2. เมื่อ Realtime หลุด/timeout/error/โควตาเต็ม สลับไป poll ทุก 15 วิ (ไม่ถูกรีเซ็ตโดย error ซ้ำจาก reconnect)
  * 3. เมื่อกลับมา SUBSCRIBED หลังเคยหลุด → catch-up รีเฟรชทันทีเพื่อไม่ให้เคสตกหล่น และปิด poll สำรอง
  * 4. หยุด poll ชั่วคราวเมื่อแท็บถูกซ่อน แล้ว catch-up ทันทีเมื่อกลับมาเปิดแท็บ
+ * 5. TF-97: โหมด realtime ดึงตามสำรองทุก 60 วิ (นับใหม่ทุกครั้งที่ดึงเสร็จ เช่นหลังได้ event) กัน event หายเงียบ
+ *    และข้อความ system "error" จาก Realtime ดึงตามทันที (ไม่เกิน 1 ครั้งต่อ 15 วิ)
  */
 export function createRescueLiveSyncController(
   options: RescueLiveSyncOptions,
@@ -74,6 +83,8 @@ export function createRescueLiveSyncController(
     pollIntervalMs = RESCUE_POLL_INTERVAL_MS,
     debounceMs = RESCUE_REALTIME_DEBOUNCE_MS,
     connectTimeoutMs = RESCUE_REALTIME_CONNECT_TIMEOUT_MS,
+    safetyRefreshMs = RESCUE_REALTIME_SAFETY_REFRESH_MS,
+    systemErrorRefreshGapMs = RESCUE_REALTIME_SYSTEM_ERROR_REFRESH_GAP_MS,
   } = options;
 
   let status: RescueLiveStatus = { mode: "off", reason: null, lastSyncedAt: null };
@@ -90,6 +101,8 @@ export function createRescueLiveSyncController(
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let pendingTrailingChange = false;
   let connectTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
+  let safetyTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastSystemRefreshAt: number | null = null;
 
   function emit(next: RescueLiveStatus) {
     if (
@@ -122,6 +135,23 @@ export function createRescueLiveSyncController(
     }
   }
 
+  function stopSafetyRefresh() {
+    if (safetyTimer !== null) {
+      clearTimeout(safetyTimer);
+      safetyTimer = null;
+    }
+  }
+
+  /** TF-97: (เริ่ม/นับใหม่) รอบดึงตามสำรอง — เฉพาะโหมด realtime ที่แท็บเปิดอยู่ */
+  function restartSafetyRefresh() {
+    stopSafetyRefresh();
+    if (disposed || status.mode !== "realtime" || isHidden() || safetyRefreshMs <= 0) return;
+    safetyTimer = setTimeout(() => {
+      safetyTimer = null;
+      void triggerRefresh();
+    }, safetyRefreshMs);
+  }
+
   function stopPolling() {
     if (pollTimer !== null) {
       clearTimeout(pollTimer);
@@ -149,6 +179,9 @@ export function createRescueLiveSyncController(
       if (rerunQueued && !disposed) {
         rerunQueued = false;
         await triggerRefresh();
+      } else {
+        // ดึงเสร็จแล้ว (จาก event / catch-up / รอบสำรอง) → นับรอบสำรองใหม่ ไม่ดึงซ้ำถี่
+        restartSafetyRefresh();
       }
     }
   }
@@ -164,6 +197,7 @@ export function createRescueLiveSyncController(
 
   function enterPolling(reason: Exclude<LiveSyncReason, "unauthorized" | null>) {
     clearConnectTimeout();
+    stopSafetyRefresh();
     setMode("polling", reason);
     // ไม่ล้าง pollTimer ถ้ากำลังนับถอยหลังอยู่แล้ว (กัน Phoenix error ซ้ำแล้วดันรอบ 15 วิออกไปเรื่อยๆ)
     schedulePollIfNeeded();
@@ -188,6 +222,8 @@ export function createRescueLiveSyncController(
       setMode("realtime", null);
       if (shouldCatchUp) {
         void triggerRefresh();
+      } else {
+        restartSafetyRefresh();
       }
       return;
     }
@@ -229,10 +265,19 @@ export function createRescueLiveSyncController(
     void triggerRefresh();
   }
 
+  function handleSystem(systemStatus: string) {
+    if (disposed || !started || status.mode !== "realtime" || systemStatus !== "error") return;
+    const now = Date.now();
+    if (lastSystemRefreshAt !== null && now - lastSystemRefreshAt < systemErrorRefreshGapMs) return;
+    lastSystemRefreshAt = now;
+    void triggerRefresh();
+  }
+
   function handleVisibilityChange(hidden: boolean) {
     if (disposed || !started) return;
     if (hidden) {
       stopPolling();
+      stopSafetyRefresh();
       if (status.mode === "realtime") {
         wasHiddenWhileRealtime = true;
       }
@@ -247,6 +292,8 @@ export function createRescueLiveSyncController(
     if (status.mode === "realtime" && wasHiddenWhileRealtime) {
       wasHiddenWhileRealtime = false;
       void triggerRefresh();
+    } else {
+      restartSafetyRefresh();
     }
   }
 
@@ -305,6 +352,7 @@ export function createRescueLiveSyncController(
       subscription = subscribeChannel({
         onStatus: handleStatus,
         onChange: handleChange,
+        onSystem: handleSystem,
       });
     } catch {
       needsCatchUp = true;
@@ -318,6 +366,7 @@ export function createRescueLiveSyncController(
     clearConnectTimeout();
     clearDebounce();
     stopPolling();
+    stopSafetyRefresh();
     try {
       subscription?.unsubscribe();
     } catch {
@@ -332,6 +381,7 @@ export function createRescueLiveSyncController(
     getStatus: () => status,
     handleStatus,
     handleChange,
+    handleSystem,
     handleVisibilityChange,
     handleOffline,
     handleOnline,
