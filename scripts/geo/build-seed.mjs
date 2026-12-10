@@ -1,6 +1,8 @@
 // สร้างไฟล์ seed จังหวัด/อำเภอ/ตำบล (TF-05)
 // รันครั้งเดียวตอนอยากอัปเดตข้อมูล: node scripts/geo/build-seed.mjs
 // ผลลัพธ์: supabase/seeds/thai_admin_areas.sql (commit ไฟล์นี้ขึ้น git ส่วนไฟล์ต้นฉบับไม่ต้อง)
+// ทดลองโดยไม่ทับ seed: node scripts/geo/build-seed.mjs <โฟลเดอร์อื่น>/thai_admin_areas.sql
+//   แล้วเทียบกับ seed ด้วย scripts/geo/compare-seed.mjs (ดู docs/geo-seed.md)
 //
 // ขั้นตอน
 // 1. โหลดขอบเขตการปกครองไทยจาก HDX/OCHA (~375 MB) เก็บไว้ใน .cache/geo
@@ -13,7 +15,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, createWriteStream } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import mapshaper from "mapshaper";
@@ -21,7 +23,9 @@ import mapshaper from "mapshaper";
 const SOURCE_URL =
   "https://data.humdata.org/dataset/d24bdc45-eb4c-4e3d-8b16-44db02667c27/resource/10dde461-b781-4904-9559-7deb3e960913/download/tha_admin_boundaries.shp.zip";
 const CACHE_DIR = ".cache/geo";
-const OUT_FILE = "supabase/seeds/thai_admin_areas.sql";
+const OUT_FILE = process.argv[2] ?? "supabase/seeds/thai_admin_areas.sql";
+// ไฟล์ระหว่างทาง (.json) อยู่ข้างไฟล์ผลลัพธ์เมื่อสั่งเขียนที่อื่น เพื่อไม่ทับของเดิมใน .cache/geo
+const WORK_DIR = process.argv[2] ? dirname(OUT_FILE) : CACHE_DIR;
 
 // ความคลาดสูงสุดของเส้นขอบ (เมตร): ตำบลใช้แปลงพิกัดจึงต้องแม่นกว่า อำเภอ/จังหวัดใช้แสดงผลอย่างเดียว
 const SUBDISTRICT_TOLERANCE_M = 50;
@@ -47,7 +51,7 @@ async function download() {
 }
 
 async function simplify(shpPath) {
-  const out = (name) => join(CACHE_DIR, `${name}.json`);
+  const out = (name) => join(WORK_DIR, `${name}.json`);
   const geojson = `format=geojson precision=${PRECISION}`;
 
   console.log("กำลังย่อเส้นขอบตำบล...");
@@ -58,16 +62,19 @@ async function simplify(shpPath) {
   );
 
   // รวมจากตำบลที่ย่อแล้ว เส้นแบ่งอำเภอ/จังหวัดจะตรงกับเส้นแบ่งตำบลพอดี
+  // no-repair (TF-93): mapshaper 0.8 ซ่อม topology ตอน dissolve เป็นค่าเริ่มต้น (ถมช่องว่างแคบ, ขยับจุดเริ่มเส้น)
+  // ทำให้ขั้นย่อ 200 ม. เก็บจุดคนละชุดกับ seed เดิม ตำบลมาจาก topology เดียวกันจึงไม่มีช่องว่างให้ซ่อม
+  // ปิดไว้ให้ผลใกล้ seed เดิมที่สุด — รายละเอียดและวิธีเทียบผลใน docs/geo-seed.md
   console.log("กำลังรวมเป็นอำเภอและจังหวัด...");
   await mapshaper.runCommands(
     `-i ${shpPath} -simplify dp interval=${SUBDISTRICT_TOLERANCE_M} keep-shapes ` +
-      `-dissolve adm2_pcode copy-fields=adm1_pcode,adm2_name,adm2_name1 ` +
+      `-dissolve adm2_pcode copy-fields=adm1_pcode,adm2_name,adm2_name1 no-repair ` +
       `-simplify dp interval=${AREA_TOLERANCE_M} keep-shapes ` +
       `-o ${out("districts")} ${geojson}`,
   );
   await mapshaper.runCommands(
     `-i ${shpPath} -simplify dp interval=${SUBDISTRICT_TOLERANCE_M} keep-shapes ` +
-      `-dissolve adm1_pcode copy-fields=adm1_name,adm1_name1 ` +
+      `-dissolve adm1_pcode copy-fields=adm1_name,adm1_name1 no-repair ` +
       `-simplify dp interval=${AREA_TOLERANCE_M} keep-shapes ` +
       `-o ${out("provinces")} ${geojson}`,
   );
@@ -143,7 +150,7 @@ const areas = await simplify(shpPath);
 if (areas.provinces.length !== 77) {
   throw new Error(`จังหวัดต้องมี 77 แต่ได้ ${areas.provinces.length}`);
 }
-mkdirSync("supabase/seeds", { recursive: true });
+mkdirSync(dirname(OUT_FILE), { recursive: true });
 writeFileSync(OUT_FILE, toSql(areas));
 const mb = (readFileSync(OUT_FILE).length / 1e6).toFixed(1);
 console.log(
