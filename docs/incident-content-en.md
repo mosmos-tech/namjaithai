@@ -8,7 +8,7 @@
 
 ## ข้อสังเกตสำหรับผู้ตรวจ
 
-- `ROAD_ACCIDENT` สัญญาณอันตราย `TRAPPED_IN_VEHICLE` แก้คำพิมพ์ผิดภาษาไทยใน TF-63 ("อัดก๊อปปี้" → "มีผู้ติดค้างอยู่ในยานพาหนะ")
+- `ROAD_ACCIDENT` สัญญาณอันตราย `TRAPPED_IN_VEHICLE` แก้คำพิมพ์ผิดภาษาไทยใน TF-63 ("อัดก๊อปปี้" → "มีผู้ติดค้างอยู่ในยานพาหนะ") แล้วตัดออกทั้งข้อใน TF-73 เพราะซ้ำกับคำถาม `isTrapped` (ดู `docs/incident-content-review.md` หัวข้อ 5)
 - คำถามและตัวเลือกที่มีภาษาอังกฤษอยู่ก่อน TF-63 (ไฟไหม้ อุบัติเหตุ แพทย์ ฯลฯ) ใช้ตามเดิม ยังไม่ได้ผ่านการตรวจ
 - เบอร์ตำรวจท่องเที่ยว 1155 (หน้า /en/hotlines) ตรวจกับ https://www.touristpolice.go.th/en/post/tpbnews2026102203
 
@@ -77,7 +77,6 @@
 | สัญญาณอันตราย `ABNORMAL_BREATHING` | มีคนหายใจผิดปกติ | Someone is breathing abnormally |
 | สัญญาณอันตราย `SEVERE_BLEEDING` | มีคนเลือดออกมาก | Someone is bleeding heavily |
 | สัญญาณอันตราย `CHEST_PAIN` | มีคนเจ็บหน้าอก | Someone has chest pain |
-| สัญญาณอันตราย `TRAPPED_IN_VEHICLE` | มีผู้ติดค้างอยู่ในยานพาหนะ | Someone is trapped inside a vehicle |
 | คำแนะนำระหว่างรอ 1 ([ที่มา](https://ddc.moph.go.th/odpc7/news.php?deptcode=odpc7&news=23085)) | ห้ามเคลื่อนย้ายผู้บาดเจ็บเองโดยไม่จำเป็น เพราะอาจทำให้กระดูกคอหรือไขสันหลังบาดเจ็บรุนแรงขึ้น | Do not move the injured person yourself unless necessary, as it may make neck or spinal injuries worse. |
 | คำแนะนำระหว่างรอ 2 ([ที่มา](https://ddc.moph.go.th/odpc7/news.php?deptcode=odpc7&news=23085)) | เปิดไฟฉุกเฉินหรือวางสิ่งกีดขวางเตือนระยะไกล ป้องกันการเกิดอุบัติเหตุซ้ำซ้อน | Turn on hazard lights or place warning objects far ahead to prevent another accident. |
 | คำแนะนำระหว่างรอ 3 ([ที่มา](https://ddc.moph.go.th/odpc7/news.php?deptcode=odpc7&news=23085)) | ดับเครื่องยนต์ และห้ามสูบบุหรี่หรือจุดไฟในบริเวณที่เกิดเหตุเด็ดขาด | Turn off the engine, and never smoke or light a fire at the scene. |

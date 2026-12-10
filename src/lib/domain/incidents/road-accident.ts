@@ -47,14 +47,9 @@ export const roadAccident: IncidentDefinition = {
       sensitive: true,
     },
   ],
-  dangerSigns: [
-    ...UNIVERSAL_DANGER_SIGNS,
-    {
-      key: "TRAPPED_IN_VEHICLE",
-      label: { th: "มีผู้ติดค้างอยู่ในยานพาหนะ", en: "Someone is trapped inside a vehicle" },
-      source: ROAD_ACCIDENT_OFFICIAL_SOURCE,
-    },
-  ],
+  // TF-73: ตัดสัญญาณอันตราย TRAPPED_IN_VEHICLE ออก เพราะซ้ำกับคำถาม isTrapped ในหน้าเดียวกัน
+  // (ผู้แจ้งต้องตอบเรื่องเดียวกัน 2 รอบ) และ isTrapped = true ได้ระดับแดงอยู่แล้วจาก computeTriage (TF-88)
+  dangerSigns: [...UNIVERSAL_DANGER_SIGNS],
   needs: [Need.AMBULANCE, Need.VEHICLE_EXTRICATION, Need.MEDICINE, Need.OTHER],
   waitingAdvice: [
     {

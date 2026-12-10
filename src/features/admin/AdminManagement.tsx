@@ -25,7 +25,7 @@ type Data = {
   users: User[];
   units: Unit[];
   capabilities: { unit_id: string; capability: string }[];
-  incidents: { code: IncidentType; is_enabled: boolean }[];
+  incidents: { code: IncidentType; is_enabled: boolean; content_approved: boolean }[];
   provinces: { name_th: string }[];
 };
 const userStatusLabel: Record<UserStatus, string> = {
@@ -376,11 +376,11 @@ export function AdminManagement() {
               <span>
                 {INCIDENT_REGISTRY[incident.code]?.label.th ?? incident.code} ·{" "}
                 {incident.is_enabled ? "เปิด" : "ปิด"}
-                {incident.code !== "FLOOD" && !incident.is_enabled && " · รอเนื้อหาผ่านการตรวจ"}
+                {!incident.content_approved && !incident.is_enabled && " · รอเนื้อหาผ่านการตรวจ"}
               </span>
               <button
                 type="button"
-                disabled={busy || (incident.code !== "FLOOD" && !incident.is_enabled)}
+                disabled={busy || (!incident.content_approved && !incident.is_enabled)}
                 className={buttonClass}
                 onClick={() =>
                   void send(

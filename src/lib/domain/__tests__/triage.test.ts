@@ -35,10 +35,9 @@ describe("computeTriage — ตารางกติกา TF-55 (เจอข�
       });
     }
 
-    it("ทดสอบสัญญาณอันตรายเฉพาะของทุกประเภทเหตุใหม่ 7 ประเภท → แดง", () => {
+    it("ทดสอบสัญญาณอันตรายเฉพาะของประเภทเหตุใหม่ (อุบัติเหตุทางถนนใช้คำถาม isTrapped แทน — TF-73) → แดง", () => {
       const typeSigns: [IncidentType, string][] = [
         [IncidentType.FIRE, "TRAPPED_IN_FIRE"],
-        [IncidentType.ROAD_ACCIDENT, "TRAPPED_IN_VEHICLE"],
         [IncidentType.WATER_RESCUE, "PERSON_IN_WATER"],
         [IncidentType.COLLAPSE, "TRAPPED_UNDER_DEBRIS"],
         [IncidentType.ANIMAL, "VENOMOUS_BITE"],
