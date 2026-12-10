@@ -113,6 +113,14 @@ test("TF-63 หน้าภาษาอังกฤษ /en/request และ /en
   context,
 }) => {
   await offlineReady(page);
+  // TF-90: ขณะออนไลน์และมี service worker แล้ว เปิด /en พาไป /en/request ไม่เป็น 404
+  const enOnline = await context.newPage();
+  const enOnlineResponse = await enOnline.goto("/en");
+  expect(enOnlineResponse?.status()).toBe(200);
+  await expect(enOnline).toHaveURL(/\/en\/request$/);
+  await expect(enOnline.getByText("Step 1 of 5")).toBeVisible();
+  await enOnline.close();
+
   await page.goto("/en/request");
   await expect(
     page.getByRole("status").filter({
@@ -120,6 +128,14 @@ test("TF-63 หน้าภาษาอังกฤษ /en/request และ /en
     }),
   ).toBeVisible({ timeout: 60_000 });
   await context.setOffline(true);
+  // TF-90: ขณะออฟไลน์ เปิด /en พาไปหน้า /en/request ที่ precache ไว้ ไม่เป็น 404
+  const enRoot = await context.newPage();
+  await enRoot.goto("/en");
+  await expect(enRoot).toHaveURL(/\/en\/request$/);
+  await expect(enRoot.getByText("Step 1 of 5")).toBeVisible();
+  await expect(enRoot.getByRole("radio", { name: "Flood" })).toBeVisible();
+  await enRoot.close();
+
   const form = await context.newPage();
   await form.goto("/en/request");
   await expect(form.getByText("Step 1 of 5")).toBeVisible();
