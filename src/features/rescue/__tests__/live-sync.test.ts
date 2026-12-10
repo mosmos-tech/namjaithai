@@ -16,6 +16,7 @@ function setupController(overrides?: {
   debounceMs?: number;
   connectTimeoutMs?: number;
   catchUpOnFirstSubscribe?: boolean;
+  safetyRefreshMs?: number;
 }) {
   let handlers: SubscribeChannelHandlers | null = null;
   const subscribeCount = { calls: 0, unsubscribes: 0 };
@@ -48,6 +49,7 @@ function setupController(overrides?: {
     debounceMs: overrides?.debounceMs ?? 250,
     connectTimeoutMs: overrides?.connectTimeoutMs ?? 15_000,
     catchUpOnFirstSubscribe: overrides?.catchUpOnFirstSubscribe,
+    safetyRefreshMs: overrides?.safetyRefreshMs,
   });
 
   return {
@@ -64,6 +66,10 @@ function setupController(overrides?: {
     emitChange: () => {
       if (!handlers) throw new Error("Channel not subscribed");
       handlers.onChange();
+    },
+    emitSystem: (status: string) => {
+      if (!handlers) throw new Error("Channel not subscribed");
+      handlers.onSystem?.(status);
     },
   };
 }
@@ -315,6 +321,135 @@ describe("TF-27 createRescueLiveSyncController", () => {
     await vi.advanceTimersByTimeAsync(6_000);
     expect(ctx.onRefresh).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(9_000);
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(2);
+
+    ctx.controller.dispose();
+  });
+});
+
+describe("TF-97 รอบดึงตามสำรองตอนอยู่โหมด realtime", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("event หายเงียบขณะ SUBSCRIBED: ดึงตามเองทุก 60 วินาที", async () => {
+    const ctx = setupController();
+    ctx.controller.start();
+    ctx.emitStatus("SUBSCRIBED");
+
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(ctx.onRefresh).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(2);
+    expect(ctx.controller.getStatus().mode).toBe("realtime");
+
+    ctx.controller.dispose();
+  });
+
+  it("ได้ event แล้วรอบสำรองนับใหม่ ไม่ดึงซ้ำถี่", async () => {
+    const ctx = setupController();
+    ctx.controller.start();
+    ctx.emitStatus("SUBSCRIBED");
+
+    await vi.advanceTimersByTimeAsync(50_000);
+    ctx.emitChange();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(1);
+
+    // ครบ 60 วิจากตอนเชื่อมต่อแล้ว แต่เพิ่งดึงเพราะ event → ยังไม่ดึง
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(1);
+    // รอบสำรองถัดไป = 60 วิหลังดึงจาก event (วินาทีที่ 110)
+    await vi.advanceTimersByTimeAsync(49_999);
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(2);
+
+    ctx.controller.dispose();
+  });
+
+  it("แท็บซ่อนไม่ดึงรอบสำรอง เปิดกลับมา catch-up ทันทีแล้วนับ 60 วิใหม่", async () => {
+    const hidden = { value: false };
+    const ctx = setupController({ hidden });
+    ctx.controller.start();
+    ctx.emitStatus("SUBSCRIBED");
+
+    hidden.value = true;
+    ctx.controller.handleVisibilityChange(true);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(ctx.onRefresh).not.toHaveBeenCalled();
+
+    hidden.value = false;
+    ctx.controller.handleVisibilityChange(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(2);
+
+    ctx.controller.dispose();
+  });
+
+  it("โหมด polling มีแค่รอบ 15 วิ ไม่มีรอบสำรองซ้อน และ dispose แล้วไม่ดึงอีก", async () => {
+    const ctx = setupController();
+    ctx.controller.start();
+    ctx.emitStatus("SUBSCRIBED");
+    ctx.emitStatus("CLOSED");
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    // 15, 30, 45, 60 วิ = 4 รอบ (ไม่มีรอบสำรอง 60 วิเพิ่ม)
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(4);
+
+    const realtime = setupController();
+    realtime.controller.start();
+    realtime.emitStatus("SUBSCRIBED");
+    realtime.controller.dispose();
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(realtime.onRefresh).not.toHaveBeenCalled();
+
+    ctx.controller.dispose();
+  });
+
+  it("ปรับรอบสำรองได้ผ่าน safetyRefreshMs", async () => {
+    const ctx = setupController({ safetyRefreshMs: 5_000 });
+    ctx.controller.start();
+    ctx.emitStatus("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(1);
+    ctx.controller.dispose();
+  });
+
+  it('ข้อความ system "error" ดึงตามทันที ไม่เกิน 1 ครั้งต่อ 15 วินาที ส่วน "ok" ไม่ดึง', async () => {
+    const ctx = setupController();
+    ctx.controller.start();
+    ctx.emitStatus("SUBSCRIBED");
+
+    ctx.emitSystem("ok");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.onRefresh).not.toHaveBeenCalled();
+
+    ctx.emitSystem("error");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(1);
+
+    // error ซ้ำภายใน 15 วิ ไม่ยิงเพิ่ม
+    ctx.emitSystem("error");
+    await vi.advanceTimersByTimeAsync(14_999);
+    ctx.emitSystem("error");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.onRefresh).toHaveBeenCalledTimes(1);
+
+    // ครบ 15 วิแล้ว error ใหม่ดึงได้อีก
+    await vi.advanceTimersByTimeAsync(1);
+    ctx.emitSystem("error");
+    await vi.advanceTimersByTimeAsync(0);
     expect(ctx.onRefresh).toHaveBeenCalledTimes(2);
 
     ctx.controller.dispose();

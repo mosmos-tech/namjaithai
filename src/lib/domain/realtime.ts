@@ -11,6 +11,15 @@ export const RESCUE_REALTIME_DEBOUNCE_MS = 250;
 /** เวลารอสูงสุดของการเชื่อมต่อ Realtime รอบแรก ก่อนสลับเข้าโหมดดึงข้อมูลสำรอง */
 export const RESCUE_REALTIME_CONNECT_TIMEOUT_MS = 15_000;
 
+/**
+ * TF-97: รอบดึงตามสำรองตอนอยู่โหมด realtime (60 วินาที) — event หายเงียบได้ขณะ channel ยัง SUBSCRIBED
+ * (เช่นผู้ฟังเยอะจนเกิน max_events_per_second ของ Realtime) หน้าจอจะค้างได้ไม่เกินรอบนี้ · ได้ event แล้วนับใหม่
+ */
+export const RESCUE_REALTIME_SAFETY_REFRESH_MS = 60_000;
+
+/** TF-97: Realtime ส่งข้อความ system status "error" แล้วดึงตามทันทีได้ไม่เกิน 1 ครั้งต่อช่วงนี้ (กัน error ซ้ำยิง RPC ถี่) */
+export const RESCUE_REALTIME_SYSTEM_ERROR_REFRESH_GAP_MS = 15_000;
+
 const DISABLED_FLAG_VALUES = new Set(["false", "0", "off", "no"]);
 
 /**
