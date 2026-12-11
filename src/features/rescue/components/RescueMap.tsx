@@ -76,10 +76,12 @@ const URGENCY_COLORS: Record<Urgency, { hex: string; bgClass: string; label: str
 export function RescueMap({
   capabilities,
   unitProvinces,
+  unitIds = [],
   userRole,
 }: {
   capabilities: UnitCapability[];
   unitProvinces: string[];
+  unitIds?: string[];
   userRole: UserRole;
 }) {
   const [location, setLocation] = useState<LocationState>(() =>
@@ -216,6 +218,8 @@ export function RescueMap({
 
   const live = useRescueCasesLive({
     role: userRole,
+    provinces: unitProvinces,
+    unitIds,
     enabled: query !== null,
     onRefresh: refreshCases,
     onTeamLocationsChange,

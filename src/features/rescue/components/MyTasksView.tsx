@@ -7,12 +7,16 @@ import { DutyModeToggle } from "./DutyModeToggle";
 
 export function MyTasksView({
   role,
+  unitProvinces = [],
+  unitIds = [],
   tasks,
   loadError,
   notesError,
   incoming = [],
 }: {
   role: UserRole;
+  unitProvinces?: string[];
+  unitIds?: string[];
   tasks: MyTask[];
   loadError: boolean;
   notesError: boolean;
@@ -22,7 +26,7 @@ export function MyTasksView({
   return (
     <div className="flex flex-col gap-4">
       <DutyModeToggle role={role} />
-      <MyTasksLive role={role} />
+      <MyTasksLive role={role} unitProvinces={unitProvinces} unitIds={unitIds} />
       <IncomingTransfers transfers={incoming} />
       {loadError ? (
         <section role="alert" className="flex flex-col items-start gap-3 rounded-[14px] border p-5">

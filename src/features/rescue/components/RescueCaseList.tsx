@@ -54,10 +54,12 @@ const activeControlClass = "border-primary-600 bg-primary-600 text-white";
 export function RescueCaseList({
   capabilities,
   unitProvinces,
+  unitIds = [],
   userRole,
 }: {
   capabilities: UnitCapability[];
   unitProvinces: string[];
+  unitIds?: string[];
   userRole: UserRole;
 }) {
   const [location, setLocation] = useState<LocationState>(() =>
@@ -171,6 +173,8 @@ export function RescueCaseList({
 
   const live = useRescueCasesLive({
     role: userRole,
+    provinces: unitProvinces,
+    unitIds,
     enabled: query !== null,
     onRefresh: refreshCases,
   });
