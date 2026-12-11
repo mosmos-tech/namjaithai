@@ -5,6 +5,7 @@ import { goToStep5 } from "./helpers/sos";
 import { adminDb, closeTestCases, randomPhone } from "./helpers/db";
 import { applySession, createAccount } from "./helpers/accounts";
 import { stylesheetPaths, unstyledClasses } from "./helpers/styles";
+import { INCIDENT_REGISTRY, type IncidentType } from "../src/lib/domain/incidents";
 
 async function offlineReady(page: Page) {
   await page.goto("/");
@@ -1032,5 +1033,55 @@ test("TF-96 ส่ง SOS ออฟไลน์ กลับมาออนไ�
     await closeTestCases([item.id]);
     await db.from("units").update({ is_active: false }).eq("id", unit!.id);
     await db.from("users").update({ status: "SUSPENDED" }).eq("id", rescuer.id);
+  }
+});
+
+test("TF-94 คู่มือเหตุฉุกเฉินอื่นที่ผ่านการตรวจ (content_approved) เปิดอ่านและพับได้ตอนออฟไลน์ทั้ง TH และ EN", async ({
+  page,
+  context,
+  isMobile,
+}) => {
+  const approvedCode: IncidentType = isMobile ? "ANIMAL" : "ROAD_ACCIDENT";
+  const incident = INCIDENT_REGISTRY[approvedCode];
+  const db = adminDb();
+  const { data: original } = await db
+    .from("incident_types")
+    .select("content_approved")
+    .eq("code", approvedCode)
+    .single()
+    .throwOnError();
+
+  try {
+    await db
+      .from("incident_types")
+      .update({ content_approved: true })
+      .eq("code", approvedCode)
+      .throwOnError();
+
+    // ติดตั้ง SW ตอนที่ approvedCode = true เพื่อให้ HTML ของ /survival และ /en/survival มีคู่มือนี้ติดแคชไว้
+    await offlineReady(page);
+    await context.setOffline(true);
+
+    const thOffline = await context.newPage();
+    await thOffline.goto("/survival");
+    const thDetails = thOffline.getByTestId(`survival-incident-${approvedCode}`);
+    await expect(thDetails).toBeVisible();
+    await thDetails.locator("summary").click();
+    await expect(thDetails).toHaveAttribute("open", "");
+    await expect(thDetails).toContainText(incident.waitingAdvice[0].text.th);
+
+    const enOffline = await context.newPage();
+    await enOffline.goto("/en/survival");
+    const enDetails = enOffline.getByTestId(`survival-incident-${approvedCode}`);
+    await expect(enDetails).toBeVisible();
+    await enDetails.locator("summary").click();
+    await expect(enDetails).toHaveAttribute("open", "");
+    await expect(enDetails).toContainText(incident.waitingAdvice[0].text.en);
+  } finally {
+    await context.setOffline(false);
+    await db
+      .from("incident_types")
+      .update({ content_approved: original!.content_approved })
+      .eq("code", approvedCode);
   }
 });

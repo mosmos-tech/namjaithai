@@ -621,6 +621,9 @@ export const REPORTER_TEXT_EN: ReporterText = {
     title: "Flood survival guide",
     subtitle: "Essential flood safety steps and a 72-hour emergency supply checklist",
     languageSwitchLabel: "Language",
+    otherIncidentsTitle: "Other emergency guides",
+    otherIncidentsSubtitle: "Waiting guidance for emergency types whose content has been reviewed",
+    sourceLabel: "Source",
     phases: [
       {
         key: "before",
