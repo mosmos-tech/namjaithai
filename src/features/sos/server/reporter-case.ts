@@ -46,7 +46,8 @@ type ReporterScoreContext = {
   urgency: Urgency;
   createdAt: string;
   incidentType: IncidentType;
-  canSelfEvacuate: boolean;
+  // TF-101B: เคสแจ้งแทนที่ตอบ "ไม่ทราบ" ได้ "UNKNOWN"
+  canSelfEvacuate: boolean | "UNKNOWN";
   dangerSigns: string[];
   hasDisabled: boolean;
   hasInjured: boolean;
@@ -116,7 +117,7 @@ export async function handleReporterCase(input: {
       incidentType: data.incidentType,
       dangerSigns: data.dangerSigns,
       waterLevel: mutation.waterLevel ?? undefined,
-      canSelfEvacuate: data.canSelfEvacuate,
+      canSelfEvacuate: data.canSelfEvacuate === true,
       elderly: mutation.elderly,
       bedridden: mutation.bedridden,
       children: mutation.children,
@@ -124,6 +125,11 @@ export async function handleReporterCase(input: {
       hasInjured: data.hasInjured,
       needs: data.needs,
       details: { ...data.details, ...data.sensitiveDetails },
+      // TF-101B: แก้ข้อมูลแล้ว "ไม่ทราบ" ยังเป็นไม่ทราบ (ไม่กลายเป็น false/ไม่มีสัญญาณอันตราย จนระดับลด)
+      unknownAnswers: {
+        canSelfEvacuate: data.canSelfEvacuate === "UNKNOWN",
+        dangerSigns: data.sensitiveDetails?.dangerSignsUnknown === true,
+      },
     });
     const urgency = data.overridden ? data.urgency : triage.level;
     const score = priorityScore({
