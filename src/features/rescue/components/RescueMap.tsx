@@ -31,11 +31,16 @@ import {
   type UserRole,
 } from "@/lib/domain";
 import { createClient } from "@/lib/supabase/client";
-import { CapabilityFilter } from "@/features/cases/components/CapabilityFilter";
+import {
+  CapabilityFilter,
+  ClearFiltersButton,
+  ShowAllCasesButton,
+} from "@/features/cases/components/CapabilityFilter";
 import { TriageTag } from "@/features/cases/components/TriageTag";
 import { useCapabilityFilter } from "@/features/cases/use-capability-filter";
 import { DEFAULT_THAILAND_CENTER } from "@/features/sos/draft-storage";
 import { RescueLiveStatus } from "./RescueLiveStatus";
+import { UnitScopeNote } from "./UnitScopeNote";
 import { DutyModeToggle } from "./DutyModeToggle";
 import { useTeamMarkers, type TeamLocation } from "./TeamMarkers";
 import { useRescueCasesLive } from "../use-rescue-cases-live";
@@ -70,9 +75,11 @@ const URGENCY_COLORS: Record<Urgency, { hex: string; bgClass: string; label: str
 
 export function RescueMap({
   capabilities,
+  unitProvinces,
   userRole,
 }: {
   capabilities: UnitCapability[];
+  unitProvinces: string[];
   userRole: UserRole;
 }) {
   const [location, setLocation] = useState<LocationState>(() =>
@@ -225,6 +232,21 @@ export function RescueMap({
   const filterAvailable = capabilities.length > 0;
   const filter = useCapabilityFilter(cases, capabilities);
   const baseCases = filterAvailable ? filter.cases : cases;
+  const hiddenCount = cases.length - baseCases.length;
+  // TF-102: ล้างทุกตัวกรองบนแผนที่ในครั้งเดียว
+  const filtersActive =
+    (filterAvailable && filter.enabled) ||
+    (hasLocation && radiusM !== null) ||
+    urgencyFilter !== "ALL" ||
+    statusFilter !== "ALL" ||
+    incidentTypeFilter !== "ALL";
+  const clearFilters = () => {
+    filter.setEnabled(false);
+    setRadiusM(null);
+    setUrgencyFilter("ALL");
+    setStatusFilter("ALL");
+    setIncidentTypeFilter("ALL");
+  };
 
   // กรองเคสตามความเร่งด่วน / สถานะ / ประเภทเหตุ
   const visibleCases = useMemo(() => {
@@ -725,6 +747,22 @@ export function RescueMap({
             <CapabilityFilter enabled={filter.enabled} onChange={filter.setEnabled} />
           )}
         </div>
+
+        <UnitScopeNote provinces={unitProvinces} userRole={userRole} />
+
+        {(hiddenCount > 0 || filtersActive) && (
+          <div className="flex flex-wrap items-center gap-3">
+            {hiddenCount > 0 && (
+              <>
+                <p data-testid="capability-hidden" className="text-text-secondary text-base">
+                  ซ่อน {hiddenCount} เคสที่หน่วยอาจช่วยไม่ได้
+                </p>
+                <ShowAllCasesButton onClick={() => filter.setEnabled(false)} />
+              </>
+            )}
+            {filtersActive && <ClearFiltersButton onClick={clearFilters} />}
+          </div>
+        )}
       </div>
 
       {error && (

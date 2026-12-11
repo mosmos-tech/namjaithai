@@ -19,10 +19,15 @@ import {
   type UserRole,
 } from "@/lib/domain";
 import { createClient } from "@/lib/supabase/client";
-import { CapabilityFilter } from "@/features/cases/components/CapabilityFilter";
+import {
+  CapabilityFilter,
+  ClearFiltersButton,
+  ShowAllCasesButton,
+} from "@/features/cases/components/CapabilityFilter";
 import { TriageTag } from "@/features/cases/components/TriageTag";
 import { useCapabilityFilter } from "@/features/cases/use-capability-filter";
 import { RescueLiveStatus } from "./RescueLiveStatus";
+import { UnitScopeNote } from "./UnitScopeNote";
 import { useRescueCasesLive } from "../use-rescue-cases-live";
 import {
   fetchRescueCasePage,
@@ -44,12 +49,15 @@ const activeControlClass = "border-primary-600 bg-primary-600 text-white";
  * - ข้อมูลจาก list_rescue_cases() ที่ RLS ของผู้ใช้ทำงาน และไม่มีชื่อ/เบอร์/ข้อมูลสุขภาพ
  * - เรียง 3 แบบ, กรองรัศมีจากตำแหน่งตัวเอง (ไม่อนุญาต GPS → จังหวัดของหน่วย), โหลดเพิ่มทีละ 100 แบบ keyset
  * - ตัวกรองความสามารถหน่วย (TF-52) กรองแค่บนหน้าจอ ไม่ได้ซ่อนเคสในฐานข้อมูล
+ *   TF-102: ปิดเป็นค่าเริ่มต้น จำค่าในเครื่อง มีปุ่มแสดงทั้งหมด/ล้างตัวกรอง และบอกจังหวัดที่เห็น
  */
 export function RescueCaseList({
   capabilities,
+  unitProvinces,
   userRole,
 }: {
   capabilities: UnitCapability[];
+  unitProvinces: string[];
   userRole: UserRole;
 }) {
   const [location, setLocation] = useState<LocationState>(() =>
@@ -179,6 +187,12 @@ export function RescueCaseList({
   const filter = useCapabilityFilter(cases, capabilities);
   const shown = filterAvailable ? filter.cases : cases;
   const hiddenCount = cases.length - shown.length;
+  const showAll = () => filter.setEnabled(false);
+  const filtersActive = (filterAvailable && filter.enabled) || (hasLocation && radiusM !== null);
+  const clearFilters = () => {
+    filter.setEnabled(false);
+    setRadiusM(null);
+  };
 
   return (
     <section aria-labelledby="case-list-heading" className="flex flex-col gap-4">
@@ -255,6 +269,8 @@ export function RescueCaseList({
           )
         )}
 
+        <UnitScopeNote provinces={unitProvinces} userRole={userRole} />
+
         {filterAvailable ? (
           <CapabilityFilter enabled={filter.enabled} onChange={filter.setEnabled} />
         ) : (
@@ -278,6 +294,13 @@ export function RescueCaseList({
         )}
       </p>
 
+      {(hiddenCount > 0 || filtersActive) && (
+        <div className="flex flex-wrap gap-3">
+          {hiddenCount > 0 && <ShowAllCasesButton onClick={showAll} />}
+          {filtersActive && <ClearFiltersButton onClick={clearFilters} />}
+        </div>
+      )}
+
       {error && (
         <p role="alert" className="rounded-[12px] bg-red-50 px-4 py-3 text-base text-red-600">
           {error}
@@ -291,8 +314,13 @@ export function RescueCaseList({
       </ul>
 
       {!loading && query && shown.length === 0 && !error && (
-        <p className="text-text-secondary rounded-[14px] border p-6 text-center text-lg">
-          ไม่มีเคสที่ตรงตัวกรอง
+        <p
+          data-testid="case-list-empty"
+          className="text-text-secondary rounded-[14px] border p-6 text-center text-lg"
+        >
+          {hiddenCount > 0
+            ? `ทุกเคสที่โหลดถูกซ่อนเพราะหน่วยอาจช่วยไม่ได้ กด "แสดงทั้งหมด" เพื่อดู`
+            : "ไม่มีเคสที่ตรงตัวกรอง"}
         </p>
       )}
 
