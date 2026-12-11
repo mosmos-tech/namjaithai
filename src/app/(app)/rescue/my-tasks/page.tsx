@@ -4,6 +4,7 @@ import { SignedInShell } from "@/features/auth/components/SignedInShell";
 import { getCurrentAppUser } from "@/features/auth/server/app-user";
 import type { MyTask } from "@/features/rescue/components/MyTaskCard";
 import { MyTasksView } from "@/features/rescue/components/MyTasksView";
+import { getMyUnitScope } from "@/features/rescue/server/my-unit-capabilities";
 import { createClient } from "@/lib/supabase/server";
 import { MY_TASK_STATUSES, type IncomingTransfer } from "@/lib/domain";
 
@@ -25,8 +26,11 @@ async function MyTasks() {
   const user = await getCurrentAppUser();
   if (!user) return null;
   const supabase = await createClient();
-  // TF-59: คิว "รอรับส่งต่อ" — โหลดไม่สำเร็จไม่ทำให้งานของฉันหาย
-  const { data: incoming } = await supabase.rpc("list_incoming_transfers");
+  // TF-59 / TF-107: คิว "รอรับส่งต่อ" + ขอบเขตจังหวัด/หน่วยสำหรับ Private Broadcast
+  const [{ data: incoming }, scope] = await Promise.all([
+    supabase.rpc("list_incoming_transfers"),
+    getMyUnitScope(user.id),
+  ]);
   const incomingTransfers = (incoming ?? []) as IncomingTransfer[];
   const { data: cases, error: casesError } = await supabase
     .from("cases")
@@ -42,6 +46,8 @@ async function MyTasks() {
     return (
       <MyTasksView
         role={user.role}
+        unitProvinces={scope.provinces}
+        unitIds={scope.unitIds}
         tasks={[]}
         loadError
         notesError={false}
@@ -67,6 +73,8 @@ async function MyTasks() {
   return (
     <MyTasksView
       role={user.role}
+      unitProvinces={scope.provinces}
+      unitIds={scope.unitIds}
       tasks={tasks}
       loadError={false}
       notesError={!!notesError}

@@ -145,6 +145,36 @@ export const step5Schema = z.object({
 
 // ── ฟอร์ม SOS ครบทุกขั้น ─────────────────────────────────────────────────────
 // merge ใช้ base schema (ZodObject) ไม่ใช่ refined เพราะ ZodEffects merge ไม่ได้
+// ── TF-101B: แจ้งแทนคนอื่น (ข้อมูลผู้ประสบภัย แยกจากชื่อ/เบอร์ผู้แจ้ง) ─────────────────
+// ฐานข้อมูลตรวจซ้ำใน create_sos_case (TF-101A) และปฏิเสธเมื่อสวิตช์ REPORT_ON_BEHALF ปิด
+export const onBehalfSchema = z.object({
+  victimName: z
+    .string({ error: "กรุณาระบุชื่อผู้ประสบภัย" })
+    .transform((s) => s.trim())
+    .pipe(z.string().min(1, "กรุณาระบุชื่อผู้ประสบภัย").max(100, "ชื่อต้องไม่เกิน 100 ตัวอักษร")),
+  relationship: z
+    .string({ error: "กรุณาระบุความสัมพันธ์กับผู้ประสบภัย" })
+    .transform((s) => s.trim())
+    .pipe(
+      z
+        .string()
+        .min(1, "กรุณาระบุความสัมพันธ์กับผู้ประสบภัย")
+        .max(50, "ความสัมพันธ์ต้องไม่เกิน 50 ตัวอักษร"),
+    ),
+  // ไม่บังคับ (ญาติอาจไม่รู้/ผู้ประสบภัยไม่มีโทรศัพท์) — ช่องว่าง = ไม่มี
+  victimPhone: z
+    .string()
+    .transform((s) => normalizePhoneInput(s))
+    .pipe(
+      z.union([
+        z.literal("").transform(() => undefined),
+        z.string().regex(THAI_PHONE_REGEX, "เบอร์ผู้ประสบภัยไม่ถูกต้อง (เช่น 0812345678)"),
+      ]),
+    )
+    .optional(),
+});
+export type OnBehalfData = z.infer<typeof onBehalfSchema>;
+
 export const sosSchema = step1Schema
   .merge(step2Schema)
   .merge(step3BaseSchema)
@@ -155,6 +185,12 @@ export const sosSchema = step1Schema
     healthConsent: z.literal(true, { error: "กรุณายินยอมให้ใช้ข้อมูลสุขภาพ" }),
     // TF-63: ภาษาของฟอร์มที่ผู้แจ้งใช้ — คำตอบยังเป็นรหัสเดิม ค่านี้ใช้ทำป้ายฝั่งกู้ภัยและลิงก์ติดตาม
     reporterLocale: z.enum(["th", "en"]).optional(),
+    // TF-101B: แจ้งแทน + คำตอบ "ไม่ทราบ" (ใช้ได้เฉพาะแจ้งแทน — ดู refine ด้านล่าง)
+    onBehalf: onBehalfSchema.optional(),
+    canSelfEvacuate: z.union([z.boolean(), z.literal("UNKNOWN")], {
+      error: "กรุณาตอบว่าออกจากที่นั่นเองได้ไหม",
+    }),
+    dangerSignsUnknown: z.literal(true).optional(),
   })
   .refine((d) => d.adults + d.elderly + d.bedridden + d.children > 0, {
     message: "ต้องมีผู้ติดค้างอย่างน้อย 1 คน",
@@ -169,6 +205,24 @@ export const sosSchema = step1Schema
   .refine((d) => !d.needs.includes(Need.OTHER) || (d.otherDetail?.trim().length ?? 0) > 0, {
     message: "กรุณาระบุรายละเอียดสิ่งที่ต้องการอื่นๆ",
     path: ["otherDetail"],
+  })
+  // TF-101B: คนที่อยู่จุดเกิดเหตุเองตอบได้เสมอ "ไม่ทราบ" มีเฉพาะคนแจ้งแทน
+  .refine((d) => d.onBehalf !== undefined || d.canSelfEvacuate !== "UNKNOWN", {
+    message: "ตอบ ไม่ทราบ ได้เฉพาะตอนแจ้งแทนคนอื่น",
+    path: ["canSelfEvacuate"],
+  })
+  .refine((d) => d.onBehalf !== undefined || d.dangerSignsUnknown === undefined, {
+    message: "ตอบ ไม่ทราบ ได้เฉพาะตอนแจ้งแทนคนอื่น",
+    path: ["dangerSignsUnknown"],
+  })
+  .refine((d) => d.dangerSignsUnknown === undefined || d.dangerSigns.length === 0, {
+    message: "ติ๊กสัญญาณอันตรายแล้ว ตอบ ไม่ทราบ ไม่ได้",
+    path: ["dangerSignsUnknown"],
+  })
+  // แจ้งแทน = ห้ามใช้ GPS ของคนแจ้ง (TF-101A) · ADMIN_AREA (ออฟไลน์) เพิ่มใน TF-101C
+  .refine((d) => d.onBehalf === undefined || d.locationSource === "MANUAL_PIN", {
+    message: "แจ้งแทนต้องปักหมุดตำแหน่งของผู้ประสบภัยเอง",
+    path: ["locationSource"],
   });
 
 export type SosFormData = z.infer<typeof sosSchema>;

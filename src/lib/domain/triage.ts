@@ -47,6 +47,8 @@ export const TriageReason = {
   INCIDENT_CRITICAL: "INCIDENT_CRITICAL",
   INCIDENT_NEEDS_CARE: "INCIDENT_NEEDS_CARE",
   ANIMAL_REMOVAL_ONLY: "ANIMAL_REMOVAL_ONLY",
+  // TF-101B แจ้งแทน: ผู้แจ้งไม่ทราบคำตอบบางข้อ (สัญญาณอันตราย / ออกเองได้ไหม)
+  ANSWER_UNKNOWN: "ANSWER_UNKNOWN",
   // เคสที่แจ้งก่อนมีระบบคำนวณ (ผู้แจ้งเลือกสีเอง) — ตั้งให้ใน migration ของ TF-55
   REPORTER_SELECTED: "REPORTER_SELECTED",
 } as const;
@@ -71,6 +73,7 @@ export const triageReasonLabel: Record<TriageReason, string> = {
   INCIDENT_CRITICAL: "เหตุที่ต้องช่วยด่วนตามประเภทเหตุ (ติดค้าง / งูกัด / คนในน้ำ / อาการรุนแรง)",
   INCIDENT_NEEDS_CARE: "มีผู้เจ็บป่วยหรือถูกสัตว์ทำร้าย ต้องดูแลโดยเร็ว",
   ANIMAL_REMOVAL_ONLY: "ไม่มีคนถูกกัด ออกมาเองได้ ต้องการทีมจัดการสัตว์",
+  ANSWER_UNKNOWN: "ผู้แจ้งแทนไม่ทราบบางคำตอบ (สัญญาณอันตราย / ออกเองได้ไหม) — โทรถามก่อนออก",
   REPORTER_SELECTED: "ผู้แจ้งเลือกสีเอง (แจ้งก่อนมีระบบคำนวณ)",
 };
 
@@ -92,6 +95,8 @@ export const triageReasonLabelEn: Record<TriageReason, string> = {
     "Urgent by incident type (trapped / snakebite / person in water / severe symptoms)",
   INCIDENT_NEEDS_CARE: "Someone is ill or was attacked by an animal and needs prompt care",
   ANIMAL_REMOVAL_ONLY: "No one bitten, can leave safely, needs an animal response team",
+  ANSWER_UNKNOWN:
+    "Reported on someone's behalf; some answers unknown (danger signs / can get out) — call first",
   REPORTER_SELECTED: "Reporter chose the color (reported before automatic triage)",
 };
 
@@ -116,6 +121,12 @@ export interface TriageInput {
    * TF-88: คำตอบเฉพาะประเภทเหตุ ({ ...publicDetails, ...sensitiveDetails }) ไม่ส่ง = ไม่ใช้กติกาตามประเภทเหตุ
    */
   details?: Readonly<Record<string, unknown>>;
+  /**
+   * TF-101B: คำตอบ "ไม่ทราบ" (ใช้ได้เฉพาะแจ้งแทน — ตรวจที่ sosSchema) ห้ามทำให้ระดับต่ำกว่าคำตอบที่เบาที่สุด
+   * - canSelfEvacuate: ไม่ทราบ = ออกเองไม่ได้ (ค่า canSelfEvacuate ที่ส่งมาถูกเมิน)
+   * - dangerSigns: ไม่ทราบ = ไม่ขึ้นแดงจากข้อนี้ แต่ระดับขั้นต่ำเหลือง
+   */
+  unknownAnswers?: { dangerSigns?: boolean; canSelfEvacuate?: boolean };
 }
 
 export interface TriageResult {
@@ -216,11 +227,18 @@ function applyTable(input: TriageInput, isFlood: boolean): TriageResult {
   return { level: Urgency.GREEN, reasons: [TriageReason.SUPPLIES_ONLY] };
 }
 
-export function computeTriage(input: TriageInput): TriageResult {
+export function computeTriage(rawInput: TriageInput): TriageResult {
+  const unknown = rawInput.unknownAnswers ?? {};
+  // TF-101B: ไม่ทราบว่าออกเองได้ไหม → คิดเป็นออกเองไม่ได้ (ใช้ทุกกติกาด้านล่าง รวมการปรับขึ้น 1 ระดับ)
+  const input = unknown.canSelfEvacuate ? { ...rawInput, canSelfEvacuate: false } : rawInput;
   const isFlood = input.incidentType === IncidentType.FLOOD;
   const table = applyTable(input, isFlood);
   let level = table.level;
   const reasons = [...table.reasons];
+
+  // TF-101B: สัญญาณอันตรายไม่ทราบ → อย่างน้อยเหลือง (ไม่ใช่แดงทุกเคส) · ไม่ทราบข้อใดก็บอกกู้ภัย
+  if (unknown.dangerSigns) level = higher(level, Urgency.YELLOW);
+  if (unknown.dangerSigns || unknown.canSelfEvacuate) reasons.push(TriageReason.ANSWER_UNKNOWN);
 
   // กติกาเพิ่ม 1: น้ำท่วมแต่ไม่ทราบระดับน้ำ → ห้ามเขียว
   if (isFlood && input.waterLevel === undefined) {
