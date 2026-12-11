@@ -21,8 +21,6 @@ export function UnitLocationPicker({ unitId, unitName, province, lat, lng, onSav
   const [point, setPoint] = useState<Point | null>(
     lat === null || lng === null ? null : { lat, lng },
   );
-  const [manualLat, setManualLat] = useState(lat?.toString() ?? "");
-  const [manualLng, setManualLng] = useState(lng?.toString() ?? "");
   const [url, setUrl] = useState("");
   const [area, setArea] = useState<LocatedArea | null>(null);
   const [areaState, setAreaState] = useState<"idle" | "loading" | "ready" | "error">(
@@ -43,8 +41,6 @@ export function UnitLocationPicker({ unitId, unitName, province, lat, lng, onSav
       return;
     }
     setPoint(p);
-    setManualLat(String(p.lat));
-    setManualLng(String(p.lng));
     setError("");
   }
   useEffect(() => {
@@ -106,7 +102,7 @@ export function UnitLocationPicker({ unitId, unitName, province, lat, lng, onSav
         throw new Error();
       select({ lat: data.lat, lng: data.lng });
     } catch {
-      setError("แปลงลิงก์ไม่สำเร็จ กรุณาลองใหม่หรือใช้วิธีอื่น");
+      setError("แปลงลิงก์ไม่สำเร็จ กรุณาลองใหม่ หรือปักหมุดบนแผนที่แทน");
     } finally {
       setBusy(false);
     }
@@ -153,8 +149,6 @@ export function UnitLocationPicker({ unitId, unitName, province, lat, lng, onSav
       if (!(await onSave(p))) setError("บันทึกไม่สำเร็จ กรุณาลองใหม่");
       else if (!p) {
         setPoint(null);
-        setManualLat("");
-        setManualLng("");
         setArea(null);
         setAreaState("idle");
       }
@@ -189,37 +183,6 @@ export function UnitLocationPicker({ unitId, unitName, province, lat, lng, onSav
       >
         ใช้ลิงก์ Google Maps
       </button>
-      <details>
-        <summary className="cursor-pointer py-3">กรอกพิกัดเอง</summary>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label>
-            ละติจูด
-            <input
-              className={input}
-              inputMode="decimal"
-              value={manualLat}
-              onChange={(e) => setManualLat(e.target.value)}
-            />
-          </label>
-          <label>
-            ลองจิจูด
-            <input
-              className={input}
-              inputMode="decimal"
-              value={manualLng}
-              onChange={(e) => setManualLng(e.target.value)}
-            />
-          </label>
-        </div>
-        <button
-          type="button"
-          className={button}
-          disabled={!manualLat.trim() || !manualLng.trim()}
-          onClick={() => select({ lat: Number(manualLat), lng: Number(manualLng) })}
-        >
-          ใช้พิกัดนี้
-        </button>
-      </details>
       {point && (
         <p>
           ตำแหน่งที่เลือก: {point.lat.toFixed(5)}, {point.lng.toFixed(5)}

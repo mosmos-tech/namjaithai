@@ -57,6 +57,9 @@ test("หัวหน้าตั้งพิกัดด้วยลิงก�
   await page.goto("/unit");
   const panel = page.getByRole("region", { name: "ตั้งพิกัดหน่วย" });
   await expect(panel.getByRole("option", { name: `${name} other` })).toHaveCount(0);
+  // TF-103: ไม่มีส่วน "กรอกพิกัดเอง" แล้ว ใช้ลิงก์ Google Maps / GPS / ปักหมุดแทน
+  await expect(panel.getByText("กรอกพิกัดเอง")).toHaveCount(0);
+  await expect(panel.getByLabel("ละติจูด")).toHaveCount(0);
   await panel.getByLabel("ลิงก์ Google Maps").fill("https://www.google.com/maps?q=18.7883,98.9853");
   await panel.getByRole("button", { name: "ใช้ลิงก์ Google Maps" }).click();
   await expect(panel.getByText("พื้นที่: ศรีภูมิ · เมือง · เชียงใหม่")).toBeVisible();
