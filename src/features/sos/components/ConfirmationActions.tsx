@@ -1,18 +1,26 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { forgetDeviceCase, updateDeviceCaseStatus } from "../device-cases";
 import { CaseStatus } from "@/lib/domain/case-status";
 import { useCaseBarText } from "./case-bar-locale";
+import { useRevealOnce } from "../reveal-prompt";
 export function ConfirmationActions({
   caseCode,
   token,
   onChanged,
+  reveal = false,
+  onRevealed,
 }: {
   caseCode: string;
   token?: string;
   onChanged: () => void;
+  /** TF-104: สถานะเพิ่งเปลี่ยนเป็นรอยืนยันขณะเปิดหน้าอยู่ → เลื่อนจอมาที่กล่องนี้ 1 ครั้ง */
+  reveal?: boolean;
+  onRevealed?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  useRevealOnce(sectionRef, reveal, onRevealed);
   const { t } = useCaseBarText();
   const [error, setError] = useState("");
   async function respond(decision: "CONFIRM" | "NOT_RECEIVED") {
@@ -51,10 +59,12 @@ export function ConfirmationActions({
   }
   return (
     <section
+      ref={sectionRef}
+      data-testid="confirm-prompt"
       className="rounded-[14px] border-2 border-amber-500 bg-amber-50 p-5"
       aria-label={t.confirm.regionLabel}
     >
-      <h2 className="font-heading text-xl font-bold">{t.confirm.heading}</h2>
+      <h2 className="font-heading text-xl font-bold focus:outline-none">{t.confirm.heading}</h2>
       <p className="mt-2">{t.confirm.body}</p>
       <div className="mt-4 flex flex-wrap gap-3">
         <button
