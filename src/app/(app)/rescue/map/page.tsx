@@ -3,10 +3,7 @@ import { Suspense } from "react";
 import { SignedInShell } from "@/features/auth/components/SignedInShell";
 import { requireAccess } from "@/features/auth/server/require-role";
 import { RescueMap } from "@/features/rescue/components/RescueMap";
-import {
-  getMyUnitCapabilities,
-  getMyUnitProvinces,
-} from "@/features/rescue/server/my-unit-capabilities";
+import { getMyUnitScope } from "@/features/rescue/server/my-unit-capabilities";
 
 export const metadata: Metadata = {
   title: "แผนที่กู้ภัย — น้ำใจไทย SOS",
@@ -31,11 +28,13 @@ export default function Page({ searchParams }: PageProps<"/rescue/map">) {
 
 async function RescueMapWithCapabilities() {
   const user = await requireAccess("/rescue/map");
-  const [capabilities, unitProvinces] = await Promise.all([
-    getMyUnitCapabilities(user.id),
-    getMyUnitProvinces(user.id),
-  ]);
+  const { capabilities, provinces, unitIds } = await getMyUnitScope(user.id);
   return (
-    <RescueMap capabilities={capabilities} unitProvinces={unitProvinces} userRole={user.role} />
+    <RescueMap
+      capabilities={capabilities}
+      unitProvinces={provinces}
+      unitIds={unitIds}
+      userRole={user.role}
+    />
   );
 }
