@@ -1,7 +1,6 @@
 import { UnitLocationPanel } from "@/features/units/components/UnitLocationPanel";
 import { LeadConfirmationQueue } from "@/features/notifications/components/LeadConfirmationQueue";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { SignedInShell } from "@/features/auth/components/SignedInShell";
 import { UnitInvitePanel } from "@/features/auth/components/UnitInvitePanel";
@@ -20,9 +19,6 @@ export default function Page({ searchParams }: PageProps<"/unit">) {
         denied={searchParams.then((p) => p.denied === "1")}
       >
         <div className="mx-auto max-w-3xl px-4 pb-10 sm:px-6">
-          <Link href="/unit/dashboard" className="inline-flex min-h-12 items-center underline">
-            ดูผลงานหน่วย
-          </Link>
           <UnitCapabilityAlertNotice />
           <LeadConfirmationQueue />
           <UnitMemberApprovalPanel />
