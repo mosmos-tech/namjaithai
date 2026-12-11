@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import { LanguageSwitch } from "@/components/public/LanguageSwitch";
 import { SurvivalChecklist } from "@/components/public/SurvivalChecklist";
 import type { Locale } from "@/lib/i18n/locale";
 import type { ReporterText } from "@/lib/i18n/reporter-text";
+import { ApprovedIncidentGuides } from "./ApprovedIncidentGuides";
 
 const PHASE_STYLES: Record<
   string,
@@ -98,6 +100,11 @@ export function SurvivalView({
           <SurvivalChecklist t={t.checklist} />
         </div>
       </div>
+
+      {/* TF-94: คู่มือเหตุฉุกเฉินอื่น เฉพาะประเภทที่ content_approved = true */}
+      <Suspense fallback={null}>
+        <ApprovedIncidentGuides locale={locale} t={t} />
+      </Suspense>
     </div>
   );
 }

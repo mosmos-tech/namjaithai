@@ -556,6 +556,9 @@ export const REPORTER_TEXT_TH = {
     title: "คู่มือเอาตัวรอดจากน้ำท่วม",
     subtitle: "ข้อมูลพื้นฐานที่ควรรู้และเช็กลิสต์อุปกรณ์ 72 ชั่วโมง",
     languageSwitchLabel: "เปลี่ยนภาษา",
+    otherIncidentsTitle: "คำแนะนำเหตุฉุกเฉินอื่น",
+    otherIncidentsSubtitle: "คำแนะนำระหว่างรอทีมกู้ภัย เฉพาะประเภทเหตุที่ผ่านการตรวจเนื้อหาแล้ว",
+    sourceLabel: "แหล่งที่มา",
     phases: [
       {
         key: "before",

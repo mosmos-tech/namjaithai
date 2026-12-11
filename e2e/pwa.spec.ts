@@ -1034,3 +1034,35 @@ test("TF-96 ส่ง SOS ออฟไลน์ กลับมาออนไ�
     await db.from("users").update({ status: "SUSPENDED" }).eq("id", rescuer.id);
   }
 });
+
+// TF-94: ไม่แก้ incident_types (ข้อมูลร่วม test อื่นเห็นค่าผิดได้) — การตัดสินว่าประเภทไหนแสดง test ใน unit test
+// (src/features/survival/__tests__) ที่นี่เช็กแค่หน้าคู่มือเปิดได้ตอนออฟไลน์ และตอนยังไม่มีประเภทอื่นผ่านการตรวจ ไม่แสดงส่วนนี้
+test("TF-94 คู่มือ /survival และ /en/survival เปิดได้ตอนออฟไลน์ และยังไม่มีประเภทอื่นผ่านการตรวจ = ไม่แสดงส่วนเหตุอื่น", async ({
+  page,
+  context,
+}) => {
+  const { data: approved } = await adminDb()
+    .from("incident_types")
+    .select("code")
+    .eq("content_approved", true)
+    .neq("code", "FLOOD")
+    .throwOnError();
+  expect(approved, "ชุด e2e:pwa ไม่มี test ไหนเปิด content_approved — ค่าจริงต้องยังไม่มีประเภทอื่นผ่าน").toEqual([]);
+
+  await offlineReady(page);
+  await context.setOffline(true);
+  try {
+    const th = await context.newPage();
+    await th.goto("/survival");
+    await expect(th.getByRole("heading", { name: "คู่มือเอาตัวรอดจากน้ำท่วม" })).toBeVisible();
+    await expect(th.getByRole("checkbox")).toHaveCount(12);
+    await expect(th.getByTestId("survival-other-incidents")).toHaveCount(0);
+
+    const en = await context.newPage();
+    await en.goto("/en/survival");
+    await expect(en.getByRole("heading", { name: "Flood survival guide" })).toBeVisible();
+    await expect(en.getByTestId("survival-other-incidents")).toHaveCount(0);
+  } finally {
+    await context.setOffline(false);
+  }
+});
