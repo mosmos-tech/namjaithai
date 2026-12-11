@@ -5,7 +5,6 @@ import { goToStep5 } from "./helpers/sos";
 import { adminDb, closeTestCases, randomPhone } from "./helpers/db";
 import { applySession, createAccount } from "./helpers/accounts";
 import { stylesheetPaths, unstyledClasses } from "./helpers/styles";
-import { INCIDENT_REGISTRY, type IncidentType } from "../src/lib/domain/incidents";
 
 async function offlineReady(page: Page) {
   await page.goto("/");
@@ -1036,52 +1035,34 @@ test("TF-96 ส่ง SOS ออฟไลน์ กลับมาออนไ�
   }
 });
 
-test("TF-94 คู่มือเหตุฉุกเฉินอื่นที่ผ่านการตรวจ (content_approved) เปิดอ่านและพับได้ตอนออฟไลน์ทั้ง TH และ EN", async ({
+// TF-94: ไม่แก้ incident_types (ข้อมูลร่วม test อื่นเห็นค่าผิดได้) — การตัดสินว่าประเภทไหนแสดง test ใน unit test
+// (src/features/survival/__tests__) ที่นี่เช็กแค่หน้าคู่มือเปิดได้ตอนออฟไลน์ และตอนยังไม่มีประเภทอื่นผ่านการตรวจ ไม่แสดงส่วนนี้
+test("TF-94 คู่มือ /survival และ /en/survival เปิดได้ตอนออฟไลน์ และยังไม่มีประเภทอื่นผ่านการตรวจ = ไม่แสดงส่วนเหตุอื่น", async ({
   page,
   context,
-  isMobile,
 }) => {
-  const approvedCode: IncidentType = isMobile ? "ANIMAL" : "ROAD_ACCIDENT";
-  const incident = INCIDENT_REGISTRY[approvedCode];
-  const db = adminDb();
-  const { data: original } = await db
+  const { data: approved } = await adminDb()
     .from("incident_types")
-    .select("content_approved")
-    .eq("code", approvedCode)
-    .single()
+    .select("code")
+    .eq("content_approved", true)
+    .neq("code", "FLOOD")
     .throwOnError();
+  expect(approved, "ชุด e2e:pwa ไม่มี test ไหนเปิด content_approved — ค่าจริงต้องยังไม่มีประเภทอื่นผ่าน").toEqual([]);
 
+  await offlineReady(page);
+  await context.setOffline(true);
   try {
-    await db
-      .from("incident_types")
-      .update({ content_approved: true })
-      .eq("code", approvedCode)
-      .throwOnError();
+    const th = await context.newPage();
+    await th.goto("/survival");
+    await expect(th.getByRole("heading", { name: "คู่มือเอาตัวรอดจากน้ำท่วม" })).toBeVisible();
+    await expect(th.getByRole("checkbox")).toHaveCount(12);
+    await expect(th.getByTestId("survival-other-incidents")).toHaveCount(0);
 
-    // ติดตั้ง SW ตอนที่ approvedCode = true เพื่อให้ HTML ของ /survival และ /en/survival มีคู่มือนี้ติดแคชไว้
-    await offlineReady(page);
-    await context.setOffline(true);
-
-    const thOffline = await context.newPage();
-    await thOffline.goto("/survival");
-    const thDetails = thOffline.getByTestId(`survival-incident-${approvedCode}`);
-    await expect(thDetails).toBeVisible();
-    await thDetails.locator("summary").click();
-    await expect(thDetails).toHaveAttribute("open", "");
-    await expect(thDetails).toContainText(incident.waitingAdvice[0].text.th);
-
-    const enOffline = await context.newPage();
-    await enOffline.goto("/en/survival");
-    const enDetails = enOffline.getByTestId(`survival-incident-${approvedCode}`);
-    await expect(enDetails).toBeVisible();
-    await enDetails.locator("summary").click();
-    await expect(enDetails).toHaveAttribute("open", "");
-    await expect(enDetails).toContainText(incident.waitingAdvice[0].text.en);
+    const en = await context.newPage();
+    await en.goto("/en/survival");
+    await expect(en.getByRole("heading", { name: "Flood survival guide" })).toBeVisible();
+    await expect(en.getByTestId("survival-other-incidents")).toHaveCount(0);
   } finally {
     await context.setOffline(false);
-    await db
-      .from("incident_types")
-      .update({ content_approved: original!.content_approved })
-      .eq("code", approvedCode);
   }
 });

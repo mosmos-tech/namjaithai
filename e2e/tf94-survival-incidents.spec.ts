@@ -1,110 +1,76 @@
-import { expect, test } from "@playwright/test";
-import { INCIDENT_REGISTRY, type IncidentType } from "../src/lib/domain/incidents";
+import { expect, test, type Page } from "@playwright/test";
 import { adminDb } from "./helpers/db";
 
 // TF-94: /survival และ /en/survival แสดงคำแนะนำเฉพาะประเภทที่ content_approved = true
-// มือถือและจอคอมรันพร้อมกัน จึงแยกคู่รหัสประเภทเหตุคนละชุดที่ไม่มี test อื่นแตะ content_approved และคืนค่าเดิมทั้งหมดใน finally
-test("TF-94: /survival และ /en/survival แสดงเฉพาะประเภทที่ content_approved = true พร้อมแหล่งที่มา และไม่ล้นจอ", async ({
-  page,
-  isMobile,
-}) => {
-  const approvedCode: IncidentType = isMobile ? "ANIMAL" : "ROAD_ACCIDENT";
-  const unapprovedCode: IncidentType = isMobile ? "OTHER" : "FIRE";
-  const incident = INCIDENT_REGISTRY[approvedCode];
-  const db = adminDb();
+// test นี้ไม่แก้ incident_types (ข้อมูลร่วม — e2e อื่นที่รันขนานจะเห็นค่าผิด) การตัดสินว่าประเภทไหนแสดง/ไม่แสดง
+// test ด้วยข้อมูลปลอมใน src/features/survival/__tests__ · ที่นี่เช็กกับค่าจริงในฐานข้อมูลอย่างเดียว:
+// ยังไม่มีประเภทอื่นผ่านการตรวจ → ไม่แสดงส่วนนี้ · คู่มือน้ำท่วมครบ · ไม่ล้นจอ
 
-  const { data: originals } = await db
+/** ประเภทอื่น (ไม่ใช่น้ำท่วม) ที่ผ่านการตรวจตอนนี้ — อ่านอย่างเดียว */
+async function approvedOtherCodes(): Promise<string[]> {
+  const { data } = await adminDb()
     .from("incident_types")
-    .select("code, content_approved")
-    .in("code", [approvedCode, unapprovedCode])
+    .select("code")
+    .eq("content_approved", true)
+    .neq("code", "FLOOD")
+    .order("code")
     .throwOnError();
+  return (data ?? []).map((row) => row.code as string);
+}
 
-  try {
-    // 1. ก่อนผ่านการตรวจ (content_approved = false ทั้งคู่): ต้องไม่แสดงทั้ง /survival และ /en/survival
-    await db
-      .from("incident_types")
-      .update({ content_approved: false })
-      .in("code", [approvedCode, unapprovedCode])
-      .throwOnError();
-
-    await page.goto("/survival");
-    await expect(page.getByTestId(`survival-incident-${approvedCode}`)).toHaveCount(0);
-    await expect(page.getByTestId(`survival-incident-${unapprovedCode}`)).toHaveCount(0);
-    await expect(page.getByTestId("survival-incident-FLOOD")).toHaveCount(0);
-
-    await page.goto("/en/survival");
-    await expect(page.getByTestId(`survival-incident-${approvedCode}`)).toHaveCount(0);
-    await expect(page.getByTestId(`survival-incident-${unapprovedCode}`)).toHaveCount(0);
-
-    // 2. หลังผ่านการตรวจ (approvedCode = true, unapprovedCode = false): แสดงเฉพาะประเภทที่ผ่าน
-    await db
-      .from("incident_types")
-      .update({ content_approved: true })
-      .eq("code", approvedCode)
-      .throwOnError();
-
-    // ── ภาษาไทย (/survival) ──
-    await page.goto("/survival");
-    // น้ำท่วมคงคู่มือเต็ม 3 ช่วง + เช็กลิสต์ 12 ข้อ และไม่ซ้ำในส่วนเหตุอื่น
-    await expect(page.getByRole("heading", { name: "คู่มือเอาตัวรอดจากน้ำท่วม" })).toBeVisible();
-    await expect(page.getByRole("checkbox")).toHaveCount(12);
-    await expect(page.getByTestId("survival-incident-FLOOD")).toHaveCount(0);
-
-    // ประเภทที่ยังไม่ผ่านยังคงไม่แสดง
-    await expect(page.getByTestId(`survival-incident-${unapprovedCode}`)).toHaveCount(0);
-
-    // ประเภทที่ผ่านแสดงเป็น <details> พับอยู่ แล้วกดเปิดอ่านได้
-    const thDetails = page.getByTestId(`survival-incident-${approvedCode}`);
-    await expect(thDetails).toBeVisible();
-    await expect(thDetails).not.toHaveAttribute("open");
-    await thDetails.locator("summary").click();
-    await expect(thDetails).toHaveAttribute("open", "");
-    for (const item of incident.waitingAdvice) {
-      await expect(thDetails).toContainText(item.text.th);
-    }
-    const thSourceLink = thDetails.locator("a[href]").first();
-    await expect(thSourceLink).toBeVisible();
-    await expect(thSourceLink).toHaveAttribute("href", incident.waitingAdvice[0].source);
-    await expect(thSourceLink).toHaveAttribute("target", "_blank");
-    await expect(thSourceLink).toHaveAttribute("rel", /noopener/);
-
-    // ไม่ล้นจอ (รวมจอมือถือ 375px)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-      true,
+/** ประเภทที่หน้าแสดงอยู่ (เรียงตามรหัส) */
+async function shownCodes(page: Page): Promise<string[]> {
+  const ids = await page
+    .locator('[data-testid^="survival-incident-"]')
+    .evaluateAll((els) =>
+      els.map((el) => el.getAttribute("data-testid")!.replace("survival-incident-", "")),
     );
+  return ids.sort();
+}
 
-    // ── ภาษาอังกฤษ (/en/survival) ──
-    await page.goto("/en/survival");
-    await expect(page.getByRole("heading", { name: "Flood survival guide" })).toBeVisible();
-    await expect(page.getByTestId(`survival-incident-${unapprovedCode}`)).toHaveCount(0);
-    await expect(page.getByTestId("survival-incident-FLOOD")).toHaveCount(0);
+/**
+ * หน้าแสดงตรงกับค่าในฐานข้อมูลตอนนั้น — e2e/tf73-incident-review.spec.ts เปิด COLLAPSE ชั่วคราวระหว่างรัน
+ * จึงอ่านค่าใหม่และโหลดหน้าใหม่จนตรงกัน (รอเงื่อนไข ไม่ใช่เวลาตายตัว)
+ */
+async function expectShownMatchesDatabase(page: Page, path: string): Promise<string[]> {
+  let matched: string[] = [];
+  await expect
+    .poll(async () => {
+      const expected = await approvedOtherCodes();
+      await page.goto(path);
+      matched = expected;
+      return JSON.stringify(await shownCodes(page)) === JSON.stringify(expected);
+    })
+    .toBe(true);
+  // ค่าที่หน้านี้แสดงอยู่ (หน้าไม่เปลี่ยนจนกว่าจะโหลดใหม่ แม้ฐานข้อมูลเปลี่ยนต่อ)
+  return matched;
+}
 
-    const enDetails = page.getByTestId(`survival-incident-${approvedCode}`);
-    await expect(enDetails).toBeVisible();
-    await enDetails.locator("summary").click();
-    await expect(enDetails).toHaveAttribute("open", "");
-    for (const item of incident.waitingAdvice) {
-      await expect(enDetails).toContainText(item.text.en);
-    }
-    const enSourceLink = enDetails.locator("a[href]").first();
-    await expect(enSourceLink).toBeVisible();
-    await expect(enSourceLink).toHaveAttribute("href", incident.waitingAdvice[0].source);
-    await expect(enSourceLink).toHaveAttribute("target", "_blank");
-    await expect(enSourceLink).toHaveAttribute("rel", /noopener/);
-
-    // โหมด EN ห้ามมีอักษรไทยในส่วนคำแนะนำเหตุฉุกเฉินอื่น
-    const enSectionText = await page.getByTestId("survival-other-incidents").innerText();
-    expect(enSectionText).not.toMatch(/[\u0E00-\u0E7F]/);
-
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-      true,
-    );
-  } finally {
-    for (const row of originals ?? []) {
-      await db
-        .from("incident_types")
-        .update({ content_approved: row.content_approved })
-        .eq("code", row.code);
-    }
+test("TF-94: /survival และ /en/survival แสดงเฉพาะประเภทที่ผ่านการตรวจ (ยังไม่มี = ไม่แสดงส่วนนี้) คู่มือน้ำท่วมครบ และไม่ล้นจอ", async ({
+  page,
+}) => {
+  // ── ภาษาไทย ──
+  const thShown = await expectShownMatchesDatabase(page, "/survival");
+  await expect(page.getByRole("heading", { name: "คู่มือเอาตัวรอดจากน้ำท่วม" })).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(12);
+  // น้ำท่วมมีคู่มือเต็มอยู่แล้ว ไม่ซ้ำในส่วนเหตุอื่น
+  await expect(page.getByTestId("survival-incident-FLOOD")).toHaveCount(0);
+  // ค่าจริงตอนนี้ยังไม่มีประเภทอื่นผ่านการตรวจ (ไม่เปิดใน migration/seed) → ไม่แสดงหัวข้อส่วนเหตุอื่น
+  if (thShown.length === 0) {
+    await expect(page.getByTestId("survival-other-incidents")).toHaveCount(0);
   }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+
+  // ── ภาษาอังกฤษ ──
+  const enShown = await expectShownMatchesDatabase(page, "/en/survival");
+  await expect(page.getByRole("heading", { name: "Flood survival guide" })).toBeVisible();
+  await expect(page.getByTestId("survival-incident-FLOOD")).toHaveCount(0);
+  if (enShown.length === 0) {
+    await expect(page.getByTestId("survival-other-incidents")).toHaveCount(0);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
 });
