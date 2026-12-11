@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { trackPath } from "@/lib/domain";
 import { readDeviceCases } from "../device-cases";
 import { ConfirmationActions } from "./ConfirmationActions";
+import { useRevealOnce } from "../reveal-prompt";
 import { useI18n } from "../../../lib/i18n/I18nProvider";
 import { localePath } from "../../../lib/i18n/locale";
 
@@ -14,12 +15,19 @@ export function ReporterAccountConfirmation({
   caseCode,
   trackingToken,
   onChanged,
+  reveal = false,
+  onRevealed,
 }: {
   caseCode: string;
   trackingToken: string;
   onChanged: () => void;
+  /** TF-104: สถานะเพิ่งเปลี่ยนเป็นรอยืนยันขณะเปิดหน้า → เลื่อนมาที่กล่องที่ขึ้น (ปุ่มยืนยัน หรือให้เข้า LINE) */
+  reveal?: boolean;
+  onRevealed?: () => void;
 }) {
   const [state, setState] = useState<AccountState>("loading");
+  const lineRef = useRef<HTMLElement>(null);
+  useRevealOnce(lineRef, reveal && (state === "signed_out" || state === "other"), onRevealed);
   const { t, locale } = useI18n();
   useEffect(() => {
     let cancelled = false;
@@ -55,15 +63,25 @@ export function ReporterAccountConfirmation({
   }, [caseCode]);
 
   if (state === "loading" || state === "device") return null;
-  if (state === "owner") return <ConfirmationActions caseCode={caseCode} onChanged={onChanged} />;
+  if (state === "owner")
+    return (
+      <ConfirmationActions
+        caseCode={caseCode}
+        onChanged={onChanged}
+        reveal={reveal}
+        onRevealed={onRevealed}
+      />
+    );
   if (state === "error") return <p role="alert">{t.confirm.checkFailed}</p>;
   const next = localePath(trackPath(caseCode, trackingToken), locale);
   return (
     <section
+      ref={lineRef}
+      data-testid="confirm-prompt"
       className="rounded-[14px] border border-amber-400 bg-amber-50 p-5"
       aria-label={t.confirm.lineRegionLabel}
     >
-      <h2 className="font-heading text-xl font-bold">{t.confirm.lineHeading}</h2>
+      <h2 className="font-heading text-xl font-bold focus:outline-none">{t.confirm.lineHeading}</h2>
       {state === "signed_out" ? (
         <>
           <p className="mt-2">{t.confirm.lineSignedOut}</p>

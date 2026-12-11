@@ -17,6 +17,7 @@ import {
 } from "../case-bar";
 import { ConfirmationActions } from "./ConfirmationActions";
 import { useCaseBarText, useSafePathname } from "./case-bar-locale";
+import { arrivedAtConfirmation } from "../reveal-prompt";
 
 export type CaseBarViewProps = {
   selection: CaseBarSelection;
@@ -26,6 +27,9 @@ export type CaseBarViewProps = {
   onToggleExpanded: () => void;
   onDismiss: (entry: CaseBarEntry, mode: "confirm" | "track") => void;
   onConfirmChanged: () => void;
+  /** TF-104: เคสนี้เพิ่งเปลี่ยนเป็นรอยืนยันขณะเปิดหน้าอยู่ → เลื่อนจอมาที่กล่องยืนยัน 1 ครั้ง */
+  revealConfirm?: boolean;
+  onRevealed?: () => void;
 };
 
 export function CaseBarView({
@@ -36,6 +40,8 @@ export function CaseBarView({
   onToggleExpanded,
   onDismiss,
   onConfirmChanged,
+  revealConfirm = false,
+  onRevealed,
 }: CaseBarViewProps): ReactElement | null {
   const { locale, t } = useCaseBarText();
 
@@ -98,6 +104,8 @@ export function CaseBarView({
             caseCode={primary.ref.caseCode}
             token={primary.ref.confirmationToken}
             onChanged={onConfirmChanged}
+            reveal={revealConfirm}
+            onRevealed={onRevealed}
           />
           {expanded && others.length > 0 && (
             <div
@@ -256,6 +264,12 @@ export function DeviceConfirmationBanner(): ReactElement | null {
   const [expanded, setExpanded] = useState(false);
   const [revision, setRevision] = useState(0);
   const seqRef = useRef(0);
+  const { t } = useCaseBarText();
+  // TF-104: สถานะของแต่ละเคสที่เห็นจากเซิร์ฟเวอร์รอบก่อน (ไม่นับค่าที่จำไว้ในเครื่อง ซึ่งอาจเก่า)
+  // เปิดหน้ามาแล้วรอยืนยันอยู่แล้ว = ไม่เลื่อน · เห็นเปลี่ยนเป็นรอยืนยันระหว่างเปิดหน้า = เลื่อน 1 ครั้ง
+  const syncedStatusRef = useRef(new Map<string, string>());
+  const [revealCode, setRevealCode] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -271,6 +285,17 @@ export function DeviceConfirmationBanner(): ReactElement | null {
         if (cancelled || seqRef.current !== activeSeq) return;
         setEntries(result.entries);
         setStale(result.stale);
+        const seen = syncedStatusRef.current;
+        const arrived = result.entries.find((entry) =>
+          arrivedAtConfirmation(seen.get(entry.ref.caseCode), entry.status),
+        );
+        seen.clear();
+        for (const entry of result.entries) seen.set(entry.ref.caseCode, entry.status);
+        setRevealCode((current) => {
+          if (arrived) return arrived.ref.caseCode;
+          return current && seen.get(current) === "AWAITING_CONFIRMATION" ? current : null;
+        });
+        if (arrived) setAnnouncement("");
       } catch {
         if (!cancelled && seqRef.current === activeSeq) {
           setStale(true);
@@ -299,7 +324,13 @@ export function DeviceConfirmationBanner(): ReactElement | null {
   }, [revision]);
 
   const selection = selectCaseBarDisplay(entries, pathname);
-  if (!selection) return null;
+  // TF-104: อยู่ตลอดตอนแถบโหลดแล้ว โปรแกรมอ่านหน้าจอจึงประกาศข้อความที่ใส่ทีหลังได้
+  const announcer = (
+    <p className="sr-only" aria-live="polite" data-testid="case-bar-announcer">
+      {announcement}
+    </p>
+  );
+  if (!selection) return announcer;
 
   const viewedCode = trackedCodeFromPath(pathname);
   const showTrackLinkOnConfirm =
@@ -337,14 +368,21 @@ export function DeviceConfirmationBanner(): ReactElement | null {
   };
 
   return (
-    <CaseBarView
-      selection={selection}
-      stale={stale}
-      expanded={expanded}
-      showTrackLinkOnConfirm={showTrackLinkOnConfirm}
-      onToggleExpanded={handleToggleExpanded}
-      onDismiss={handleDismiss}
-      onConfirmChanged={handleConfirmChanged}
-    />
+    <>
+      {announcer}
+      <CaseBarView
+        selection={selection}
+        stale={stale}
+        expanded={expanded}
+        showTrackLinkOnConfirm={showTrackLinkOnConfirm}
+        onToggleExpanded={handleToggleExpanded}
+        onDismiss={handleDismiss}
+        onConfirmChanged={handleConfirmChanged}
+        revealConfirm={
+          selection.mode === "confirm" && selection.primary.ref.caseCode === revealCode
+        }
+        onRevealed={() => setAnnouncement(t.confirm.arrivedAnnouncement)}
+      />
+    </>
   );
 }

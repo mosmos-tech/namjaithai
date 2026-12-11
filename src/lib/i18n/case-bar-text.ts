@@ -24,6 +24,7 @@ export const CASE_BAR_TEXT_TH = {
     logout: "ออกจากระบบ",
     reopenFromLine: "หลังออกจากระบบ ให้เปิดลิงก์จาก LINE อีกครั้ง",
     deviceCase: "เคส {code}",
+    arrivedAnnouncement: "ทีมแจ้งว่าช่วยเสร็จแล้ว กรุณายืนยันว่าได้รับความช่วยเหลือแล้วหรือยัง",
   },
   caseBar: {
     regionLabel: "สถานะเคสของคุณ",
@@ -67,6 +68,8 @@ export const CASE_BAR_TEXT_EN: CaseBarText = {
     logout: "Sign out",
     reopenFromLine: "After signing out, open the link from LINE again",
     deviceCase: "Case {code}",
+    arrivedAnnouncement:
+      "The team says they have finished helping. Please confirm whether you received help.",
   },
   caseBar: {
     regionLabel: "Your case status",

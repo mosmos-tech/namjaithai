@@ -26,6 +26,7 @@ import { TrackLookupForm } from "./TrackLookupForm";
 import { ReporterCaseActions } from "./ReporterCaseActions";
 import { WaitingAdvice } from "./WaitingAdvice";
 import { ReporterAccountConfirmation } from "./ReporterAccountConfirmation";
+import { arrivedAtConfirmation } from "../reveal-prompt";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { LanguageSwitch } from "@/components/public/LanguageSwitch";
 import { format, localePath } from "@/lib/i18n/locale";
@@ -104,6 +105,24 @@ function TrackedCaseLive({ caseCode, token }: { caseCode: string; token: string 
   const [revision, setRevision] = useState(0);
   const state = useTrackedCase(caseCode, token, revision);
   const { t, locale } = useI18n();
+  // TF-104: สถานะเพิ่งเปลี่ยนเป็นรอยืนยันขณะเปิดหน้าอยู่ → กล่องยืนยันเลื่อนจอมาหาเอง 1 ครั้ง
+  // เทียบกับสถานะที่เห็นรอบก่อน (ปรับ state ระหว่าง render ตามแนวทาง React แทน useEffect)
+  // เปิดหน้ามาก็รอยืนยันอยู่แล้ว / ดึงข้อมูลรอบถัดไป / รีเฟรช = ไม่เลื่อน
+  const status = state.kind === "ready" ? state.data.status : null;
+  const [seen, setSeen] = useState<{ status: CaseStatus | null; arrived: boolean }>({
+    status: null,
+    arrived: false,
+  });
+  const [announcement, setAnnouncement] = useState("");
+  if (status && status !== seen.status) {
+    setSeen({ status, arrived: arrivedAtConfirmation(seen.status, status) });
+    setAnnouncement("");
+  }
+  useEffect(() => {
+    if (!seen.arrived) return;
+    // กล่องยืนยันอาจอยู่ในแถบเคสของฉันด้านบน (เครื่องที่ส่ง SOS) — ให้แถบเช็กสถานะทันที ไม่ต้องรอรอบ 20 วินาที
+    window.dispatchEvent(new Event("namjaithai:device-cases"));
+  }, [seen.arrived]);
   // ข้อความ error จาก API เป็นภาษาไทย — หน้าอังกฤษแปลตามรหัสสถานะ
   const errorMessage =
     state.kind !== "error"
@@ -120,6 +139,10 @@ function TrackedCaseLive({ caseCode, token }: { caseCode: string; token: string 
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-10">
+      {/* TF-104: อยู่ในหน้าตั้งแต่แรก โปรแกรมอ่านหน้าจอจึงประกาศข้อความที่ใส่ทีหลังได้แน่นอน */}
+      <p className="sr-only" aria-live="polite" data-testid="track-announcer">
+        {announcement}
+      </p>
       <div className="flex items-center justify-between gap-3">
         <Link
           href={localePath("/track", locale)}
@@ -162,6 +185,8 @@ function TrackedCaseLive({ caseCode, token }: { caseCode: string; token: string 
               caseCode={caseCode}
               trackingToken={token}
               onChanged={() => setRevision((value) => value + 1)}
+              reveal={seen.arrived}
+              onRevealed={() => setAnnouncement(t.confirm.arrivedAnnouncement)}
             />
           )}
           <TrackedCaseDetail data={state.data} fetchedAt={state.fetchedAt} stale={state.stale} />

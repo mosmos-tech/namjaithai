@@ -31,6 +31,7 @@
 @source "../features/sos/components/offline-locale.ts";
 @source "../features/sos/device-cases.ts";
 @source "../features/sos/offline-queue-core.js";
+@source "../features/sos/reveal-prompt.ts";
 @source "../features/sos/sent-case.ts";
 @source "../lib/domain/case-claim.ts";
 @source "../lib/domain/case-completion.ts";
