@@ -34,6 +34,8 @@ export type CreateSosCasePayload = Omit<SosFormData, SensitiveAnswerKey> & {
   details?: Record<string, IncidentDetailValue>;
   sensitive?: {
     dangerSigns?: string[];
+    // TF-101B: ผู้แจ้งแทนไม่ทราบสัญญาณอันตราย (ใช้คำนวณระดับซ้ำตอนผู้แจ้งแก้ข้อมูล)
+    dangerSignsUnknown?: true;
     hasDisabled?: true;
     hasInjured?: true;
     [key: string]: string | number | boolean | string[] | undefined;
@@ -143,7 +145,8 @@ export type CreateSosCaseResult =
       headers?: Record<string, string>;
     }
   | {
-      status: 400;
+      // 403 = TF-101B แจ้งแทนยังไม่เปิดใช้ (สวิตช์ปิด)
+      status: 400 | 403;
       body: CreateSosCaseValidationErrorResponse;
       headers?: Record<string, string>;
     }
@@ -294,14 +297,24 @@ export async function handleCreateSosCase(params: {
   }
 
   // 3. ตรวจ details เฉพาะประเภทเหตุด้วย Zod และแยกข้อมูลสุขภาพออกจาก cases.details (TF-51)
-  const { dangerSigns, hasDisabled, hasInjured, atScene: _atScene, ...answers } = parsed.data;
+  const {
+    dangerSigns,
+    dangerSignsUnknown,
+    hasDisabled,
+    hasInjured,
+    atScene: _atScene,
+    ...answers
+  } = parsed.data;
   void _atScene;
   const incidentType = answers.incidentType ?? IncidentType.FLOOD;
   const rawDetails = (rawBody as Record<string, unknown>).details;
+  // TF-101B: "ไม่ทราบ" ไม่ใช่คำตอบใช่/ไม่ใช่ของคำถามประเภทเหตุ — ตรวจคำถามอื่นด้วยค่าที่เข้มที่สุด (ออกเองไม่ได้)
+  // แล้วเก็บค่าจริง "UNKNOWN" ลง details ให้กู้ภัยเห็นว่าไม่ทราบ ไม่ใช่ตอบว่าออกไม่ได้
+  const selfEvacuateUnknown = answers.canSelfEvacuate === "UNKNOWN";
 
   const detailsCheck = validateAndSplitIncidentDetails(incidentType, rawDetails, {
     waterLevel: answers.waterLevel,
-    canSelfEvacuate: answers.canSelfEvacuate,
+    canSelfEvacuate: selfEvacuateUnknown ? false : answers.canSelfEvacuate === true,
     hasInjured,
   });
   if (!detailsCheck.ok) {
@@ -320,10 +333,14 @@ export async function handleCreateSosCase(params: {
     incidentType === IncidentType.FLOOD
       ? ((detailsCheck.publicDetails.waterLevel as WaterLevel | undefined) ?? answers.waterLevel)
       : undefined;
-  const effectiveCanSelfEvacuate =
-    typeof detailsCheck.publicDetails.canSelfEvacuate === "boolean"
+  if (selfEvacuateUnknown && "canSelfEvacuate" in detailsCheck.publicDetails) {
+    detailsCheck.publicDetails.canSelfEvacuate = "UNKNOWN";
+  }
+  const effectiveCanSelfEvacuate = selfEvacuateUnknown
+    ? false
+    : typeof detailsCheck.publicDetails.canSelfEvacuate === "boolean"
       ? detailsCheck.publicDetails.canSelfEvacuate
-      : answers.canSelfEvacuate;
+      : answers.canSelfEvacuate === true;
   const effectiveHasInjured = Boolean(
     hasInjured ||
     detailsCheck.sensitiveDetails.hasInjured === true ||
@@ -346,10 +363,16 @@ export async function handleCreateSosCase(params: {
     needs: answers.needs,
     // TF-88: คำตอบเฉพาะประเภทเหตุ (รวมข้อมูลสุขภาพ) ใช้คำนวณอย่างเดียว ไม่ลง cases.details
     details: { ...detailsCheck.publicDetails, ...detailsCheck.sensitiveDetails },
+    // TF-101B: แจ้งแทนตอบ "ไม่ทราบ" (sosSchema รับเฉพาะเมื่อมี onBehalf)
+    unknownAnswers: {
+      dangerSigns: dangerSignsUnknown === true,
+      canSelfEvacuate: selfEvacuateUnknown,
+    },
   });
 
   const sensitivePayload: NonNullable<CreateSosCasePayload["sensitive"]> = {
     ...(dangerSigns.length > 0 ? { dangerSigns } : {}),
+    ...(dangerSignsUnknown ? { dangerSignsUnknown: true as const } : {}),
     ...(hasDisabled ? { hasDisabled: true as const } : {}),
     ...(hasInjured ? { hasInjured: true as const } : {}),
     ...detailsCheck.sensitiveDetails,
@@ -360,7 +383,8 @@ export async function handleCreateSosCase(params: {
     ...answers,
     incidentType,
     waterLevel: effectiveWaterLevel,
-    canSelfEvacuate: effectiveCanSelfEvacuate,
+    // TF-101B: เก็บ "UNKNOWN" ตามจริง (ระดับคิดเป็นออกเองไม่ได้แล้วด้านบน)
+    canSelfEvacuate: selfEvacuateUnknown ? "UNKNOWN" : effectiveCanSelfEvacuate,
     accuracyM: accuracyForLocationSource(answers.locationSource, answers.accuracyM),
     // TF-36: คนพิมพ์ SMS เองไม่เคยเห็นหน้ายินยอมของฟอร์ม จึงบันทึกฉบับของช่องทาง SMS แยก
     consentVersion: channel === "SMS" ? SMS_CONSENT_VERSION : "2026-11-06",
@@ -445,6 +469,19 @@ export async function handleCreateSosCase(params: {
       } catch {
         // กรณีแปลง JSON ไม่ได้ ให้ตกไปตอบ 500 ด้านล่าง
       }
+    }
+
+    // TF-101B: แจ้งแทนยังไม่เปิดใช้ (สวิตช์ REPORT_ON_BEHALF ปิด — TF-101A)
+    if (error.code === "SOS50") {
+      return {
+        status: 403,
+        body: {
+          error: "ยังแจ้งแทนคนอื่นทางเว็บไม่ได้ กรุณาโทรสายด่วน 1669 / 1784",
+          fieldErrors: {},
+          formErrors: [],
+          fields: [],
+        },
+      };
     }
 
     // TF-74: เคสใกล้กันแต่คนละเบอร์เป็นของคนอื่น อัปเดตไม่ได้ (SOS48)
