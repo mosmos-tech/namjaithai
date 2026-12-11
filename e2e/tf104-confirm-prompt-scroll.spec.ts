@@ -154,11 +154,13 @@ test("หน้าติดตามเคส: เลื่อนลงล่า
     "ทีมแจ้งว่าช่วยเสร็จแล้ว กรุณายืนยัน",
   );
   // หัวกล่องไม่ถูกแถบบนสุดที่ติดจอบัง
+  // TF-108: กล่องเลื่อนแบบนุ่ม toBeInViewport ผ่านตั้งแต่กล่องเข้าจอครบระหว่างทาง — รอจนกล่องไปถึงที่ ไม่วัดค่ากลางทาง
   const headerBottom = await page
     .locator("header.sticky")
     .evaluate((el) => el.getBoundingClientRect().bottom);
-  const promptTop = await prompt.evaluate((el) => el.getBoundingClientRect().top);
-  expect(promptTop).toBeGreaterThanOrEqual(headerBottom);
+  await expect
+    .poll(() => prompt.evaluate((el) => el.getBoundingClientRect().top))
+    .toBeGreaterThanOrEqual(headerBottom);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy();
@@ -166,6 +168,8 @@ test("หน้าติดตามเคส: เลื่อนลงล่า
   // เปิดหน้าใหม่ตอนรอยืนยันอยู่แล้ว: กล่องอยู่บนสุดตามปกติ · ดึงข้อมูลรอบถัดไปไม่เลื่อนจอ
   await page.reload();
   await expect(prompt).toBeVisible();
+  // TF-108: กล่องยืนยันขึ้นก่อนข้อมูลเคสมาครบ (หน้ายังสั้น) — รอแผงสถานะก่อน ไม่งั้นเลื่อนได้ไม่ถึงล่างสุดจริง
+  await expect(page.getByTestId("track-panel")).toContainText("ทีมแจ้งว่าช่วยเหลือเสร็จแล้ว");
   const bottom = await scrollToBottom(page);
   const nextPoll = page.waitForResponse((res) => res.url().includes(`/api/track/${item.code}?`), {
     timeout: 30_000,
