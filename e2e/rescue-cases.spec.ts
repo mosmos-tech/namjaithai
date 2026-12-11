@@ -174,8 +174,12 @@ test("มี GPS: เรียง 3 แบบ ระยะทาง เวลา
 }, testInfo) => {
   await openWithGps(page, context, testInfo.project.name);
 
-  // ตัวกรองความสามารถเปิดเป็นค่าเริ่มต้น: หน่วยมีแค่เรือ → ซ่อนไฟไหม้ (C3) แต่ยังนับใน 4 เคส
-  await expect(page.getByLabel("แสดงเฉพาะเหตุที่หน่วยช่วยได้")).toBeChecked();
+  // TF-102 เปลี่ยนการออกแบบของ TF-52: ตัวกรองความสามารถ "ปิด" เป็นค่าเริ่มต้น
+  // (ตอนนี้แจ้งได้แค่น้ำท่วม ถ้าเปิดไว้ หน่วยที่ไม่มีเรือ/กู้ภัยทางน้ำ/อพยพจะไม่เห็นเคสใหม่เลยสักเคส)
+  // เปิดเองแล้ว: หน่วยมีแค่เรือ → ซ่อนไฟไหม้ (C3) แต่ยังนับใน 4 เคส
+  await expect(page.getByLabel("แสดงเฉพาะเหตุที่หน่วยช่วยได้")).not.toBeChecked();
+  await expect(page.getByTestId("case-count")).not.toContainText("ซ่อน");
+  await page.getByLabel("แสดงเฉพาะเหตุที่หน่วยช่วยได้").check();
   await expect(page.getByTestId("case-count")).toContainText("ซ่อน 1 เคส");
   expect(await codes(page)).toEqual(["C1", "C2", "C4"]);
 

@@ -4,7 +4,10 @@ import { Suspense } from "react";
 import { SignedInShell } from "@/features/auth/components/SignedInShell";
 import { requireAccess } from "@/features/auth/server/require-role";
 import { RescueMap } from "@/features/rescue/components/RescueMap";
-import { getMyUnitCapabilities } from "@/features/rescue/server/my-unit-capabilities";
+import {
+  getMyUnitCapabilities,
+  getMyUnitProvinces,
+} from "@/features/rescue/server/my-unit-capabilities";
 
 export const metadata: Metadata = {
   title: "แผนที่กู้ภัย — น้ำใจไทย SOS",
@@ -21,7 +24,12 @@ export default function Page({ searchParams }: PageProps<"/rescue">) {
         wide
         denied={searchParams.then((p) => p.denied === "1")}
       >
-        <Link href="/rescue/my-tasks" className="text-primary-700 inline-flex min-h-12 items-center font-semibold underline">งานของฉัน</Link>
+        <Link
+          href="/rescue/my-tasks"
+          className="text-primary-700 inline-flex min-h-12 items-center font-semibold underline"
+        >
+          งานของฉัน
+        </Link>
         <RescueMapWithCapabilities />
       </SignedInShell>
     </Suspense>
@@ -30,5 +38,11 @@ export default function Page({ searchParams }: PageProps<"/rescue">) {
 
 async function RescueMapWithCapabilities() {
   const user = await requireAccess("/rescue");
-  return <RescueMap capabilities={await getMyUnitCapabilities(user.id)} userRole={user.role} />;
+  const [capabilities, unitProvinces] = await Promise.all([
+    getMyUnitCapabilities(user.id),
+    getMyUnitProvinces(user.id),
+  ]);
+  return (
+    <RescueMap capabilities={capabilities} unitProvinces={unitProvinces} userRole={user.role} />
+  );
 }
