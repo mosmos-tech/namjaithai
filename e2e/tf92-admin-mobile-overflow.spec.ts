@@ -3,11 +3,11 @@ import { applySession, createAccount, deleteAccount, type TestAccount } from "./
 import { adminDb } from "./helpers/db";
 
 /**
- * TF-92: หน้า /admin บนมือถือ 360px (และ 375px) ต้องไม่กว้างเกินจอเมื่อมีหน่วยชื่อยาว
+ * TF-92: หน้า /admin/units (เดิม /admin ก่อน TF-100) บนมือถือ 360px (และ 375px) ต้องไม่กว้างเกินจอเมื่อมีหน่วยชื่อยาว
  * ฟอร์มสร้างลิงก์สมัครใช้ UnitPicker ตัวเดียวกับ /unit/dashboard:
  * อ่านชื่อหน่วยเต็มได้ครบ เลือกด้วยแป้นพิมพ์ได้ โปรแกรมอ่านหน้าจออ่านชื่อเต็ม และสร้างลิงก์สมัครได้เหมือนเดิม
  */
-test("TF-92: หน้า /admin ที่ 360px และ 375px ไม่ล้นจอ อ่านชื่อหน่วยเต็มได้ เลือกด้วยคีย์บอร์ดและสร้างลิงก์สมัครได้", async ({
+test("TF-92: หน้า /admin/units ที่ 360px และ 375px ไม่ล้นจอ อ่านชื่อหน่วยเต็มได้ เลือกด้วยคีย์บอร์ดและสร้างลิงก์สมัครได้", async ({
   page,
   context,
 }) => {
@@ -39,14 +39,14 @@ test("TF-92: หน้า /admin ที่ 360px และ 375px ไม่ล้
 
     for (const width of [360, 375]) {
       await page.setViewportSize({ width, height: 800 });
-      await page.goto("/admin");
+      await page.goto("/admin/units");
 
       const inviteSection = page.getByRole("region", { name: "ลิงก์เชิญกู้ภัยผ่าน LINE" });
       await expect(inviteSection).toBeVisible();
       const pickerButton = inviteSection.getByTestId("unit-picker-button");
       await expect(pickerButton).toBeVisible();
 
-      // ทั้งหน้า /admin (รวมฟอร์มสร้างลิงก์สมัครและแผงจัดการทั้งหมด) ต้องไม่ล้นจอแนวนอน
+      // ทั้งหน้า /admin/units (รวมฟอร์มสร้างลิงก์สมัครและแผงจัดการทั้งหมด) ต้องไม่ล้นจอแนวนอน
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
@@ -104,9 +104,7 @@ test("TF-92: หน้า /admin ที่ 360px และ 375px ไม่ล้
     await inviteSection.getByLabel("จำนวนผู้สมัครสูงสุด").fill("3");
     const expiry = new Date(Date.now() + 2 * 86400000);
     expiry.setMinutes(expiry.getMinutes() - expiry.getTimezoneOffset());
-    await inviteSection
-      .getByLabel("หมดอายุวันที่และเวลา")
-      .fill(expiry.toISOString().slice(0, 16));
+    await inviteSection.getByLabel("หมดอายุวันที่และเวลา").fill(expiry.toISOString().slice(0, 16));
     await inviteSection.getByRole("button", { name: "สร้างลิงก์สมัคร" }).click();
 
     await expect(inviteSection.getByRole("status")).toContainText("สร้างลิงก์แล้ว");

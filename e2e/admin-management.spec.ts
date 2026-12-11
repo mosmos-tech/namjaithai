@@ -106,6 +106,9 @@ test.describe("TF-30 admin", () => {
       await applySession(context, user);
       await page.goto("/admin");
       await expect(page).toHaveURL(/\/my-cases\?denied=1/);
+      // TF-100: หน้าจัดการหน่วยใหม่ก็เข้าได้เฉพาะแอดมิน
+      await page.goto("/admin/units");
+      await expect(page).toHaveURL(/\/my-cases\?denied=1/);
       expect((await page.request.get("/api/admin/manage")).status()).toBe(403);
       expect(
         (
@@ -147,6 +150,19 @@ test.describe("TF-30 admin", () => {
       await page.getByRole("button", { name: "ค้นหา" }).click();
       await expect(userList).toContainText(user.displayName);
       await expect(ownRow).toHaveCount(0);
+      // TF-100: กล่องหน่วยและลิงก์สมัครย้ายไป /admin/units แล้ว /admin ไม่มีกล่องเหล่านี้
+      for (const region of [
+        "สร้างหน่วยและแต่งตั้งหัวหน้า",
+        "หัวหน้าและความสามารถหน่วย",
+        "ลิงก์เชิญกู้ภัยผ่าน LINE",
+      ])
+        await expect(page.getByRole("region", { name: region })).toHaveCount(0);
+      await page.goto("/admin/units");
+      await expect(
+        page.getByRole("heading", { level: 1, name: "สร้างและค้นหาหน่วยกู้ภัย" }),
+      ).toBeVisible();
+      await page.getByLabel("ค้นหาผู้ใช้ที่จะเป็นหัวหน้า").fill(user.displayName);
+      await page.getByRole("button", { name: "ค้นหาผู้ใช้" }).click();
       await expect(page.getByLabel("หัวหน้าหน่วย", { exact: true })).toContainText(
         user.displayName,
       );
@@ -168,13 +184,22 @@ test.describe("TF-30 admin", () => {
         .eq("user_id", user.id)
         .single();
       expect(membership.data).toMatchObject({ role_in_unit: "LEAD", status: "APPROVED" });
-      await page.getByLabel("เลือกหน่วย").selectOption(unitId!);
+      await page.getByLabel("เลือกหน่วย", { exact: true }).selectOption(unitId!);
       await page.getByRole("checkbox", { name: "เรือ", exact: true }).check();
       await page.getByRole("button", { name: "บันทึกความสามารถ" }).click();
       await expect(page.getByRole("status")).toContainText("บันทึกความสามารถแล้ว");
       expect(
         (await db.from("unit_capabilities").select("capability").eq("unit_id", unitId)).data,
       ).toEqual([{ capability: "BOAT" }]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await page.screenshot({ path: test.info().outputPath("admin-units.png"), fullPage: true });
+      // กลับห้องสั่งการ: ประเภทเหตุ และผู้ใช้และสิทธิ์ยังอยู่ที่ /admin
+      await page.goto("/admin");
+      await page.getByLabel("ค้นหาผู้ใช้").fill(user.displayName);
+      await page.getByRole("button", { name: "ค้นหา" }).click();
+      await expect(userList).toContainText(user.displayName);
       const incident = page
         .getByRole("region", { name: "ประเภทเหตุที่เปิดรับ" })
         .getByRole("listitem")

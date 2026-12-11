@@ -59,7 +59,8 @@ const STAFF_NAV: Record<Exclude<UserRole, "USER">, NavLink[]> = {
     { label: "จัดการเคส", href: "/admin/cases" },
     { label: "บันทึกการตรวจสอบ", href: "/admin/audit" },
     { label: "แผนที่เคส", href: "/rescue/map" },
-    { label: "หน่วยกู้ภัย", href: "/units" },
+    // TF-100: แอดมินไปหน้าจัดการหน่วย (/admin/units) · หน้า /units สาธารณะยังอยู่ในเมนูคนทั่วไป
+    { label: "สร้างและค้นหาหน่วยกู้ภัย", href: "/admin/units" },
     { label: "ผลงานหน่วย", href: "/unit/dashboard" },
   ],
   UNIT_LEAD: [

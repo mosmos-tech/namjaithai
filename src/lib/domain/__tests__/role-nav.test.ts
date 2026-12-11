@@ -5,7 +5,7 @@ describe("TF-75 เมนูตามบทบาท", () => {
   it.each([
     [
       "ADMIN",
-      ["/admin", "/admin/cases", "/admin/audit", "/rescue/map", "/units", "/unit/dashboard"],
+      ["/admin", "/admin/cases", "/admin/audit", "/rescue/map", "/admin/units", "/unit/dashboard"],
     ],
     ["UNIT_LEAD", ["/rescue/map", "/rescue/cases", "/rescue/my-tasks", "/unit", "/unit/dashboard"]],
     ["RESCUER", ["/rescue/map", "/rescue/cases", "/rescue/my-tasks", "/unit/dashboard"]],
