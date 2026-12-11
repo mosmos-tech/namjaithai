@@ -42,6 +42,7 @@ export type UseRescueCasesLiveOptions = {
  * - เปิด Supabase Realtime (`postgres_changes` บน `public.cases`) เฉพาะ `RESCUER`, `UNIT_LEAD`, `ADMIN`
  * - ถ้า Realtime หลุด/timeout/โควตาเต็ม จะสลับไป poll ทุก 15 วินาที และ catch-up ทันทีเมื่อกลับมา SUBSCRIBED
  * - TF-97: ระหว่าง SUBSCRIBED ดึงตามสำรองทุก 60 วิ และเมื่อได้ข้อความ system "error"
+ * - TF-105: ได้ system "Subscribed to PostgreSQL" ซ้ำ (Realtime เริ่มอ่านฐานข้อมูลใหม่) ดึงตามทันที
  * - ใช้หัวข้อ channel ใหม่ทุกครั้งที่ subscribe เพื่อเลี่ยงปัญหา channel ค้างเมื่อ React StrictMode remount
  */
 export function useRescueCasesLive({
@@ -98,8 +99,9 @@ export function useRescueCasesLive({
             handlers.onChange();
           })
           // TF-97: Realtime แจ้ง error ผ่านข้อความ system (เช่นส่ง event ไม่ทัน) → ดึงตาม
-          .on("system", {}, (payload: { status?: string }) => {
-            handlers.onSystem?.(payload.status ?? "");
+          // TF-105: "Subscribed to PostgreSQL" ที่มาซ้ำ = Realtime เริ่มอ่านใหม่ event ช่วงนั้นหาย → ดึงตาม
+          .on("system", {}, (payload: { status?: string; extension?: string }) => {
+            handlers.onSystem?.(payload.status ?? "", payload.extension);
           });
         if (listenTeam) {
           channel.on(
