@@ -161,17 +161,22 @@ test.describe("TF-30 admin", () => {
       await expect(
         page.getByRole("heading", { level: 1, name: "สร้างและค้นหาหน่วยกู้ภัย" }),
       ).toBeVisible();
-      await page.getByLabel("ค้นหาผู้ใช้ที่จะเป็นหัวหน้า").fill(user.displayName);
-      await page.getByRole("button", { name: "ค้นหาผู้ใช้" }).click();
-      await expect(page.getByLabel("หัวหน้าหน่วย", { exact: true })).toContainText(
-        user.displayName,
-      );
-      await page.getByLabel("ชื่อหน่วย").fill(name);
-      await page
+      const createRegion = page.getByRole("region", { name: "สร้างหน่วยและแต่งตั้งหัวหน้า" });
+      await createRegion.getByLabel("ชื่อหน่วย").fill(name);
+      await createRegion
         .getByRole("combobox", { name: "จังหวัด", exact: true })
         .selectOption({ label: "กรุงเทพมหานคร" });
-      await page.getByLabel("หัวหน้าหน่วย", { exact: true }).selectOption(user.id);
-      await page.getByRole("button", { name: "สร้างหน่วย", exact: true }).click();
+      const leaderPicker = createRegion.getByTestId("create-unit-leader-picker");
+      await leaderPicker.click();
+      const leaderSearch = createRegion.getByRole("combobox", { name: "ค้นหาหัวหน้าหน่วย" });
+      await leaderSearch.fill(user.displayName);
+      const leaderOption = createRegion
+        .getByRole("option")
+        .filter({ hasText: user.displayName });
+      await expect(leaderOption).toHaveCount(1);
+      await leaderOption.click();
+      await expect(leaderPicker).toContainText(user.displayName);
+      await createRegion.getByRole("button", { name: "สร้างหน่วย", exact: true }).click();
       await expect(page.getByRole("status")).toContainText("สร้างหน่วยและแต่งตั้งหัวหน้าแล้ว");
       const unit = await db.from("units").select("id,lead_user_id").eq("name", name).single();
       expect(unit.error).toBeNull();
