@@ -5,25 +5,27 @@ import { UnitLocationPicker } from "@/features/units/components/UnitLocationPick
 import { UnitPicker } from "@/features/units/components/UnitPicker";
 import { UNIT_CAPABILITY_LABELS, UnitCapability } from "@/lib/domain/incidents";
 import { AdminManageStatus } from "./AdminManageStatus";
+import { AdminUserPicker } from "./AdminUserPicker";
 import {
   adminButtonClass as buttonClass,
   adminCardClass as cardClass,
   adminInputClass as inputClass,
   useAdminManage,
+  type AdminUser,
 } from "./useAdminManage";
 
 /**
- * TF-100 หน้า /admin/units "สร้างและค้นหาหน่วยกู้ภัย" (แอดมินเท่านั้น)
- * ย้ายกล่องหน่วยเดิมมาจาก /admin โดยไม่เขียนใหม่: ค้นหาหน่วย · สร้างหน่วยและแต่งตั้งหัวหน้า ·
- * หัวหน้าและความสามารถหน่วย (รวมพิกัดหน่วย) — ใช้ API /api/admin/manage เดิม
- * ฟอร์มสร้างลิงก์สมัคร (UnitInvitePanel) วางต่อท้ายในหน้า page.tsx
+ * TF-100 / TF-99 หน้า /admin/units "สร้างและค้นหาหน่วยกู้ภัย" (แอดมินเท่านั้น)
+ * - ค้นหาหน่วย · สร้างหน่วยและแต่งตั้งหัวหน้า · หัวหน้าและความสามารถหน่วย (รวมพิกัดหน่วย)
+ * - ช่องเลือกหัวหน้าหน่วยและแต่งตั้งหัวหน้าใช้ AdminUserPicker ค้นหาจาก /api/admin/users แยกอิสระ
+ * - ฟอร์มสร้างลิงก์สมัคร (UnitInvitePanel) วางต่อท้ายในหน้า page.tsx
  */
 export function AdminUnitManagement() {
-  const { data, setQuery, busy, message, error, send } = useAdminManage();
-  const [userSearch, setUserSearch] = useState("");
+  const { data, busy, message, error, send } = useAdminManage({ includeUsers: false });
   const [unitName, setUnitName] = useState("");
   const [provinceChoice, setProvince] = useState("");
-  const [leader, setLeader] = useState("");
+  const [createLeader, setCreateLeader] = useState<AdminUser | null>(null);
+  const [assignLeader, setAssignLeader] = useState<AdminUser | null>(null);
   const [unitChoice, setSelectedUnit] = useState("");
   const [capEdits, setCapEdits] = useState<Record<string, string[]>>({});
   if (!data) return <p role={error ? "alert" : "status"}>{error || "กำลังโหลดข้อมูล…"}</p>;
@@ -38,7 +40,6 @@ export function AdminUnitManagement() {
       .filter((item) => item.unit_id === selectedUnit)
       .map((item) => item.capability);
   const unitRow = data.units.find((unit) => unit.id === selectedUnit);
-  const activeUsers = data.users.filter((user) => user.status === "ACTIVE");
   const unitOptions = data.units.map((unit) => ({
     id: unit.id,
     label: unit.name,
@@ -90,34 +91,19 @@ export function AdminUnitManagement() {
         <h2 id="create-unit" className="font-heading text-xl font-bold">
           สร้างหน่วยและแต่งตั้งหัวหน้า
         </h2>
-        {/* เดิมใช้ช่องค้นหาของ "ผู้ใช้และสิทธิ์" ใน /admin หารายชื่อหัวหน้า — หน้านี้จึงมีช่องค้นหาของตัวเอง */}
-        <form
-          className="mt-4 flex flex-wrap gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setQuery(userSearch.trim());
-          }}
-        >
-          <label className="min-w-0 flex-1">
-            <span className="sr-only">ค้นหาผู้ใช้ที่จะเป็นหัวหน้า</span>
-            <input
-              className={inputClass}
-              placeholder="ค้นหาชื่อผู้ใช้ที่จะเป็นหัวหน้า"
-              value={userSearch}
-              onChange={(event) => setUserSearch(event.target.value)}
-            />
-          </label>
-          <button className={buttonClass}>ค้นหาผู้ใช้</button>
-        </form>
         <form
           className="mt-4 grid gap-4 sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!createLeader) return;
             void send(
-              { action: "create_unit", name: unitName, province, leaderId: leader },
+              { action: "create_unit", name: unitName, province, leaderId: createLeader.id },
               "สร้างหน่วยและแต่งตั้งหัวหน้าแล้ว",
             ).then((ok) => {
-              if (ok) setUnitName("");
+              if (ok) {
+                setUnitName("");
+                setCreateLeader(null);
+              }
             });
           }}
         >
@@ -144,25 +130,18 @@ export function AdminUnitManagement() {
               ))}
             </select>
           </label>
-          <label className="min-w-0">
-            หัวหน้าหน่วย
-            <select
-              aria-label="หัวหน้าหน่วย"
-              className={inputClass}
-              required
-              value={leader}
-              onChange={(event) => setLeader(event.target.value)}
-            >
-              <option value="">เลือกผู้ใช้ที่ยังใช้งานอยู่</option>
-              {activeUsers.map((user) => (
-                <option key={user.id} value={user.id}>
-                  {user.display_name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="min-w-0">
+            <AdminUserPicker
+              label="หัวหน้าหน่วย"
+              placeholder="เลือกผู้ใช้ที่ยังใช้งานอยู่"
+              value={createLeader}
+              onChange={setCreateLeader}
+              disabled={busy}
+              testId="create-unit-leader-picker"
+            />
+          </div>
           <div className="flex items-end">
-            <button className={buttonClass} disabled={busy}>
+            <button className={buttonClass} disabled={busy || !createLeader}>
               สร้างหน่วย
             </button>
           </div>
@@ -206,32 +185,25 @@ export function AdminUnitManagement() {
                 (ODbL)
               </p>
             )}
-            <label className="min-w-0">
-              แต่งตั้งหัวหน้า
-              <select
-                aria-label="แต่งตั้งหัวหน้า"
-                className={inputClass}
-                value={leader}
-                onChange={(event) => setLeader(event.target.value)}
-              >
-                <option value="">เลือกผู้ใช้</option>
-                {activeUsers.map((user) => (
-                  <option key={user.id} value={user.id}>
-                    {user.display_name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <AdminUserPicker
+              label="หัวหน้าหน่วยคนใหม่"
+              placeholder="เลือกผู้ใช้"
+              value={assignLeader}
+              onChange={setAssignLeader}
+              disabled={busy}
+              testId="assign-unit-leader-picker"
+            />
             <button
               type="button"
               className={buttonClass}
-              disabled={busy || !leader}
-              onClick={() =>
+              disabled={busy || !assignLeader}
+              onClick={() => {
+                if (!assignLeader) return;
                 void send(
-                  { action: "assign_leader", unitId: selectedUnit, userId: leader },
+                  { action: "assign_leader", unitId: selectedUnit, userId: assignLeader.id },
                   "แต่งตั้งหัวหน้าแล้ว",
-                )
-              }
+                );
+              }}
             >
               แต่งตั้งหัวหน้า
             </button>
