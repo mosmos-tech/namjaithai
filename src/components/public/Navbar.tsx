@@ -101,6 +101,9 @@ export function Navbar({
   const navLinks = isStaff ? staffLinks : (text?.nav ?? NAV_LINKS);
   // TF-91: เมนูแอดมินมี 6 รายการ — ลดระยะข้างลิงก์ จอ 768 ปุ่ม "หน้าของฉัน" จะได้ไม่ถูกบีบจนล้นกรอบ
   const linkPadding = navLinks.length > 5 ? "px-2" : "px-3";
+  // TF-100: ชื่อเมนูแอดมินยาวขึ้น ("สร้างและค้นหาหน่วยกู้ภัย") — จอ 768–1023 ให้ชื่อขึ้นบรรทัดใหม่ได้
+  // แทนการดันปุ่ม "หน้าของฉัน" จนถูกบีบ · จอ ≥1024 กลับเป็นบรรทัดเดียว
+  const linkWrap = navLinks.length > 5 ? "text-center leading-tight lg:whitespace-nowrap" : "";
   const accountHref = currentAccount?.href ?? "/login";
   const accountLabel = currentAccount
     ? (text?.myPage ?? "หน้าของฉัน")
@@ -141,21 +144,21 @@ export function Navbar({
         </Link>
 
         {/* Desktop nav */}
-        <div className="hidden items-center gap-1 md:flex">
+        <div className="hidden min-w-0 items-center gap-1 md:flex">
           {navLinks.map(({ label, href }) => (
             <Link
               prefetch={false}
               key={href}
               href={href}
               aria-current={currentHref === href ? "page" : undefined}
-              className={`font-heading text-text-primary hover:bg-primary-50 hover:text-primary-700 rounded-full ${linkPadding} py-2 text-sm font-semibold transition-colors`}
+              className={`font-heading text-text-primary hover:bg-primary-50 hover:text-primary-700 rounded-full ${linkPadding} ${linkWrap} py-2 text-sm font-semibold transition-colors`}
             >
               {label}
             </Link>
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {languageSwitch}
 
           {/* Desktop login — outline */}
@@ -164,7 +167,7 @@ export function Navbar({
               <Link
                 prefetch={false}
                 href={accountHref}
-                className="border-border-strong bg-bg-surface font-heading text-text-primary hover:bg-bg-subtle active:bg-bg-subtle inline-flex h-12 items-center rounded-full border px-5 text-sm font-semibold transition-colors"
+                className="border-border-strong bg-bg-surface font-heading text-text-primary hover:bg-bg-subtle active:bg-bg-subtle inline-flex h-12 shrink-0 items-center rounded-full border px-5 text-sm font-semibold whitespace-nowrap transition-colors"
               >
                 {accountLabel}
               </Link>

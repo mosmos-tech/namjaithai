@@ -27,10 +27,10 @@ for (const [device, width, height] of [
     await expect(nav).toHaveAttribute("data-nav-role", "ADMIN");
     await openMenuOnMobile(page, mobile);
 
-    // ต่อจาก "หน่วยกู้ภัย" และยังไม่ใช่หน้าปัจจุบัน
+    // ต่อจาก "สร้างและค้นหาหน่วยกู้ภัย" (TF-100) และยังไม่ใช่หน้าปัจจุบัน
     const visibleLinks = nav.locator("a:visible");
     const labels = await visibleLinks.allInnerTexts();
-    expect(labels.indexOf("ผลงานหน่วย")).toBe(labels.indexOf("หน่วยกู้ภัย") + 1);
+    expect(labels.indexOf("ผลงานหน่วย")).toBe(labels.indexOf("สร้างและค้นหาหน่วยกู้ภัย") + 1);
     const link = nav.getByRole("link", { name: "ผลงานหน่วย", exact: true }).last();
     await expect(link).toBeVisible();
     await expect(link).not.toHaveAttribute("aria-current", "page");

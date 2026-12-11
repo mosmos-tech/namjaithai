@@ -106,7 +106,7 @@ test("หัวหน้าตั้งพิกัดด้วยลิงก�
 test("แอดมินปักหมุดและตรวจจังหวัดก่อนบันทึก", async ({ page, context }) => {
   await applySession(context, admin);
   await mockArea(page, "กรุงเทพมหานคร");
-  await page.goto("/admin");
+  await page.goto("/admin/units"); // TF-100: กล่องพิกัดหน่วยย้ายมาหน้านี้
   await page.getByLabel("เลือกหน่วย", { exact: true }).selectOption(ownUnit);
   const picker = page.getByRole("group", { name: `พิกัดที่ตั้งหน่วย ${name}` });
   const map = picker.getByTestId("step3-map-container");
