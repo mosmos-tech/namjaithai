@@ -92,8 +92,18 @@ test("TF-99: ผู้ใช้ 120 คน — กรองบทบาท แ�
     expect(actionBox.height).toBeGreaterThanOrEqual(44);
 
     // 3. สลับตัวกรองเป็น "ทั้งหมด" → เห็นจำนวนรวม >= 120 แสดงทีละ 20 คน และกดเปลี่ยนหน้าได้จริง
-    await usersRegion.getByLabel("กรองตามบทบาท").selectOption("ALL");
+    // TF-109: ยอดของ STAFF ที่ยังค้างบนจออาจ >= 120 อยู่แล้ว (บัญชีเจ้าหน้าที่สะสมจาก test อื่นบน CI)
+    // รอคำตอบของตัวกรอง "ทั้งหมด" และให้จอแสดงยอดนั้นก่อน แล้วค่อยเช็ก/อ่าน allTotal — ไม่อ่านยอดของตัวกรองเดิม
     const rangeText = usersRegion.getByTestId("users-range");
+    const allResponse = page.waitForResponse((res) => {
+      const url = new URL(res.url());
+      return url.pathname === "/api/admin/manage" && url.searchParams.get("filter") === "ALL";
+    });
+    await usersRegion.getByLabel("กรองตามบทบาท").selectOption("ALL");
+    const { usersTotal: allResponseTotal } = (await (await allResponse).json()) as {
+      usersTotal: number;
+    };
+    await expect(rangeText).toHaveText(`แสดง 1–20 จาก ${allResponseTotal} คน`);
     await expect
       .poll(async () => {
         const text = (await rangeText.textContent()) ?? "";
