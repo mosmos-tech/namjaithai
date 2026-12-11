@@ -34,6 +34,8 @@ type RescueCaseRpcRow = {
   children: number | null;
   pets: number | null;
   required_capabilities?: string[] | null;
+  // TF-101A: ญาติแจ้งแทน (ปักหมุดเอง/ระดับตำบล อาจคลาดเคลื่อน)
+  reported_on_behalf?: boolean | null;
   distance_m: number | null;
   sort_k1: string;
   sort_k2: string;
@@ -61,6 +63,8 @@ export type RescueCase = {
   people: { adults: number; elderly: number; bedridden: number; children: number; pets: number };
   // TF-59: แท็กความสามารถที่ต้องใช้ (คำขอส่งต่อหมดเวลา)
   requiredCapabilities: string[];
+  // TF-101A: เคสที่ญาติแจ้งแทน — หน้าจอแสดงป้ายใน TF-101D
+  reportedOnBehalf: boolean;
   distanceM: number | null;
 };
 
@@ -229,6 +233,7 @@ function toRescueCase(row: RescueCaseRpcRow): RescueCase {
       pets: row.pets ?? 0,
     },
     requiredCapabilities: row.required_capabilities ?? [],
+    reportedOnBehalf: row.reported_on_behalf === true,
     distanceM: row.distance_m,
   };
 }
