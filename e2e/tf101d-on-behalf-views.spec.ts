@@ -79,7 +79,7 @@ test("TF-101D: กู้ภัยหน่วยที่รับเห็น�
       assigned_rescuer_id: rescuerA.id,
       accepted_at: new Date().toISOString(),
     })
-    .select("id, case_code, tracking_token")
+    .select("id, case_code, tracking_token, created_at")
     .single()
     .throwOnError();
   createdCaseIds.push(case1Res.data!.id);
@@ -308,25 +308,39 @@ test("TF-101D: กู้ภัยหน่วยที่รับเห็น�
     await expect(pageB.locator("body")).not.toContainText(reporter1Phone);
 
     // ── 3. แอดมิน (/admin/cases): เห็นป้ายแจ้งแทน + UNKNOWN + เบอร์สองคน ──
+    // /admin/cases ดึง 50 เคสที่เก่าสุด (created_at ASC) — ใน CI มีเคสค้างจาก test อื่นเกิน 50 จึงปักหมุดเวลาสร้างไว้หน้าแรกชั่วคราว (หลัง tf31/tf96) แล้วคืนค่าเดิมก่อนส่งออก CSV วันนี้
+    await db
+      .from("cases")
+      .update({ created_at: "2020-02-02T00:00:00Z" })
+      .eq("id", case1Res.data!.id)
+      .throwOnError();
     await applySession(ctxAdmin, admin);
     const pageAdmin = await ctxAdmin.newPage();
-    await pageAdmin.goto("/admin/cases");
-    const adminRow1 = pageAdmin.getByRole("button", { name: new RegExp(case1Code) });
-    await expect(adminRow1).toBeVisible();
-    await expect(adminRow1).toContainText("แจ้งแทน · ปักหมุดเอง อาจคลาดเคลื่อน");
-    await adminRow1.click();
-    await expect(pageAdmin.getByTestId("admin-can-self-evacuate")).toContainText(
-      "ไม่ทราบ (ผู้แจ้งแทนตอบ)",
-    );
-    await expect(pageAdmin.getByTestId("admin-danger-signs-unknown")).toContainText(
-      "ไม่ทราบ (ผู้แจ้งแทนตอบ)",
-    );
-    await pageAdmin.getByRole("button", { name: "แสดงข้อมูลติดต่อ" }).click();
-    await expect(pageAdmin.getByTestId("admin-contact-victim")).toContainText(victim1Phone);
-    await expect(pageAdmin.getByTestId("admin-contact-reporter")).toContainText(reporter1Phone);
-    expect(
-      await pageAdmin.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true);
+    try {
+      await pageAdmin.goto("/admin/cases");
+      const adminRow1 = pageAdmin.getByRole("button", { name: new RegExp(case1Code) });
+      await expect(adminRow1).toBeVisible();
+      await expect(adminRow1).toContainText("แจ้งแทน · ปักหมุดเอง อาจคลาดเคลื่อน");
+      await adminRow1.click();
+      await expect(pageAdmin.getByTestId("admin-can-self-evacuate")).toContainText(
+        "ไม่ทราบ (ผู้แจ้งแทนตอบ)",
+      );
+      await expect(pageAdmin.getByTestId("admin-danger-signs-unknown")).toContainText(
+        "ไม่ทราบ (ผู้แจ้งแทนตอบ)",
+      );
+      await pageAdmin.getByRole("button", { name: "แสดงข้อมูลติดต่อ" }).click();
+      await expect(pageAdmin.getByTestId("admin-contact-victim")).toContainText(victim1Phone);
+      await expect(pageAdmin.getByTestId("admin-contact-reporter")).toContainText(reporter1Phone);
+      expect(
+        await pageAdmin.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+    } finally {
+      await db
+        .from("cases")
+        .update({ created_at: case1Res.data!.created_at })
+        .eq("id", case1Res.data!.id)
+        .throwOnError();
+    }
 
     // ── 4. ญาติเปิด /track/[code] เห็น "คุณแจ้งแทนผู้ประสบภัย (พ่อ)" (ไม่รั่วชื่อลับ) และยืนยันปิดเคส -> PROXY_CONFIRMED ──
     const pageProxy = await ctxProxy.newPage();
