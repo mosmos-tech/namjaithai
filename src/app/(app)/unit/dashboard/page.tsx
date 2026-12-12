@@ -11,7 +11,13 @@ import {
   loadUnitMonthlyStats,
 } from "@/features/unit-stats/server/unit-dashboard";
 import { UnitPicker } from "@/features/units/components/UnitPicker";
-import { parseMonthParam, recentMonthOptions, thaiMonthLongLabel, unitTotals } from "@/lib/domain";
+import {
+  parseMonthParam,
+  recentMonthOptions,
+  thaiMonthLongLabel,
+  unitProxyTotals,
+  unitTotals,
+} from "@/lib/domain";
 
 export const metadata: Metadata = {
   title: "ผลงานหน่วย — น้ำใจไทย SOS",
@@ -52,9 +58,11 @@ async function Dashboard({
   ]);
   const bars = await loadPeriodBars(unit.id, month, rows);
   const totals = unitTotals(rows, now);
+  const proxyTotals = unitProxyTotals(rows, now);
+  const periodProxyConfirmed = bars.reduce((total, bar) => total + bar.proxyConfirmed, 0);
   const csvQuery = new URLSearchParams({ unit: unit.id, ...(month ? { month } : {}) });
   // ช่องที่ 2 ตามช่วงเวลา: เลือกเดือน = ยอดของเดือนนั้น (ผลรวมแท่งรายวันชุดเดียวกับกราฟ/ตาราง)
-  const tiles = [
+  const tiles: [string, string, number, string][] = [
     ["active", "กำลังช่วย", active, "เคส"],
     month
       ? [
@@ -66,7 +74,15 @@ async function Dashboard({
       : ["helped-period", "ช่วยสำเร็จเดือนนี้", totals.helpedThisMonth, "เคส"],
     ["helped-all", "ช่วยสำเร็จทั้งหมด", totals.helpedAll, "เคส"],
     ["people", "คนที่ช่วยได้", totals.peopleHelped, "คน"],
-  ] as const;
+  ];
+  if (proxyTotals.proxyConfirmedAll > 0 || periodProxyConfirmed > 0) {
+    tiles.push([
+      "proxy-confirmed",
+      month ? `ผู้แจ้งแทนยืนยัน ${thaiMonthLongLabel(month)}` : "ผู้แจ้งแทนยืนยัน",
+      month ? periodProxyConfirmed : proxyTotals.proxyConfirmedAll,
+      "เคส",
+    ]);
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -114,10 +130,15 @@ async function Dashboard({
         </div>
         <p className="text-text-secondary">
           นับเฉพาะเคสที่ผู้แจ้งยืนยันว่าได้รับความช่วยเหลือ และผ่านการตรวจกันปั๊มผลงาน
+          {(proxyTotals.proxyConfirmedAll > 0 || periodProxyConfirmed > 0) &&
+            " (เคสแจ้งแทนที่ญาติยืนยันนับแยกในช่องผู้แจ้งแทนยืนยัน)"}
         </p>
       </header>
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="ตัวเลขสรุป">
+      <dl
+        className={`grid grid-cols-2 gap-3 ${tiles.length > 4 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}
+        aria-label="ตัวเลขสรุป"
+      >
         {tiles.map(([key, label, value, unitLabel]) => (
           <div key={key} className="bg-bg-surface flex flex-col gap-1 rounded-[14px] border p-4">
             <dt className="text-text-secondary text-sm" data-testid={`stat-label-${key}`}>

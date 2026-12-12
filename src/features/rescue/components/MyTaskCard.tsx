@@ -18,6 +18,8 @@ import {
 import { addCaseNote, advanceCaseStatus } from "../actions";
 import { caseNavigationUrl } from "../start-route";
 import { CaseContact } from "./CaseContact";
+import { LocationAccuracyBadge } from "./LocationAccuracyBadge";
+import { OnBehalfBadge } from "./OnBehalfBadge";
 import { SharingWarning, StartRouteLink } from "./StartRouteLink";
 
 export type MyTask = {
@@ -32,6 +34,9 @@ export type MyTask = {
   landmark: string;
   district: string | null;
   province: string | null;
+  reported_on_behalf?: boolean;
+  location_source?: string | null;
+  accuracy_m?: number | null;
   notes: { note: string; created_at: string }[];
 };
 
@@ -124,6 +129,16 @@ export function MyTaskCard({ task }: { task: MyTask }) {
           {openCaseStatusLabel[task.status] ?? task.status}
         </span>
       </header>
+
+      <OnBehalfBadge
+        reportedOnBehalf={task.reported_on_behalf}
+        locationSource={task.location_source}
+      />
+      <LocationAccuracyBadge
+        source={task.location_source}
+        accuracyM={task.accuracy_m}
+        reportedOnBehalf={task.reported_on_behalf}
+      />
 
       {startsRoute && (
         <StartRouteLink
@@ -240,7 +255,7 @@ export function MyTaskCard({ task }: { task: MyTask }) {
         </a>
       )}
 
-      <CaseContact caseId={task.id} />
+      <CaseContact caseId={task.id} reportedOnBehalf={task.reported_on_behalf} />
 
       <form onSubmit={saveNote} className="flex flex-col gap-2" aria-label="ใส่โน้ต">
         <label className="flex flex-col gap-1 text-lg">

@@ -10,6 +10,8 @@ type UnitStatsCounts = {
   referred: number;
   released: number;
   people_helped: number;
+  // TF-101D: นับแยกจาก helped (REPORTER_CONFIRMED) · optional เพื่อไม่ให้ fixture เก่าพัง
+  proxy_confirmed?: number;
 };
 
 /** แถวจาก view unit_monthly_stats (ไม่มีรายเคส ไม่มีเบอร์) */
@@ -26,6 +28,7 @@ export type UnitPeriodBar = {
   axisOnWide: boolean; // จอกว้างแสดงป้ายนี้ไหม (ซ่อนเฉพาะป้ายที่ชนป้ายมีชื่อเดือน)
   helpedByType: Partial<Record<IncidentType, number>>;
   helped: number;
+  proxyConfirmed: number;
   leadClosed: number;
   referred: number;
   released: number;
@@ -146,6 +149,7 @@ function emptyBar(
     axisOnWide,
     helpedByType: {},
     helped: 0,
+    proxyConfirmed: 0,
     leadClosed: 0,
     referred: 0,
     released: 0,
@@ -158,6 +162,7 @@ function addCounts(bar: UnitPeriodBar | undefined, row: UnitStatsCounts) {
   const type = row.incident_type as IncidentType;
   if (row.helped > 0) bar.helpedByType[type] = (bar.helpedByType[type] ?? 0) + row.helped;
   bar.helped += row.helped;
+  bar.proxyConfirmed += row.proxy_confirmed ?? 0;
   bar.leadClosed += row.lead_closed;
   bar.referred += row.referred;
   bar.released += row.released;
@@ -266,6 +271,27 @@ export function unitTotals(rows: readonly UnitMonthlyRow[], now: Date) {
   );
 }
 
+/** ยอดแยกของผู้แจ้งแทนยืนยัน (TF-101D) — แยกจาก unitTotals เพื่อไม่เปลี่ยนโครงสร้างเดิม */
+export function unitProxyTotals(rows: readonly UnitMonthlyRow[], now: Date) {
+  const current = bangkokMonth(now);
+  return rows.reduce(
+    (totals, row) => {
+      const count = row.proxy_confirmed ?? 0;
+      return {
+        proxyConfirmedThisMonth:
+          totals.proxyConfirmedThisMonth + (row.month.startsWith(current) ? count : 0),
+        proxyConfirmedAll: totals.proxyConfirmedAll + count,
+      };
+    },
+    { proxyConfirmedThisMonth: 0, proxyConfirmedAll: 0 },
+  );
+}
+
+/** มีเคสที่ผู้แจ้งแทนยืนยันในช่วงที่เลือกหรือไม่ */
+export function hasProxyConfirmed(bars: readonly UnitPeriodBar[]): boolean {
+  return bars.some((bar) => bar.proxyConfirmed > 0);
+}
+
 /** ประเภทเหตุที่มีผลงานในช่วงนี้ เรียงตามลำดับทะเบียน (สีผูกกับประเภท ไม่ใช่ลำดับ) */
 export function incidentTypesIn(bars: readonly UnitPeriodBar[]): IncidentType[] {
   return INCIDENT_TYPE_ORDER.filter((type) => bars.some((b) => (b.helpedByType[type] ?? 0) > 0));
@@ -274,7 +300,7 @@ export function incidentTypesIn(bars: readonly UnitPeriodBar[]): IncidentType[] 
 
 /**
  * CSV ของช่วงที่เลือก (ชุดเดียวกับกราฟและตาราง) — ใส่ BOM ให้ Excel เปิดภาษาไทยไม่เพี้ยน
- * คอลัมน์ประเภทเหตุนับเฉพาะช่วยสำเร็จ (ผู้แจ้งยืนยัน)
+ * คอลัมน์ประเภทเหตุนับเฉพาะช่วยสำเร็จ (ผู้แจ้งยืนยัน) · มีคอลัมน์ผู้แจ้งแทนยืนยันแยกเมื่อมีเคส PROXY_CONFIRMED
  */
 export function unitStatsCsv(
   unitLabel: string,
@@ -282,10 +308,12 @@ export function unitStatsCsv(
   period: "month" | "day",
 ): string {
   const types = incidentTypesIn(bars);
+  const includeProxy = hasProxyConfirmed(bars);
   const header = [
     "หน่วย",
     period === "month" ? "เดือน" : "วันที่",
     "ช่วยสำเร็จ (ผู้แจ้งยืนยัน)",
+    ...(includeProxy ? ["ช่วยสำเร็จ (ผู้แจ้งแทนยืนยัน)"] : []),
     "ปิดโดยหัวหน้า (ไม่ได้รับการยืนยัน)",
     "ส่งต่อ",
     "ปล่อยเคส",
@@ -296,6 +324,7 @@ export function unitStatsCsv(
     unitLabel,
     bar.key,
     bar.helped,
+    ...(includeProxy ? [bar.proxyConfirmed] : []),
     bar.leadClosed,
     bar.referred,
     bar.released,

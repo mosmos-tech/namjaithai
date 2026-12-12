@@ -17,13 +17,13 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import {
   CaseStatus,
   INCIDENT_REGISTRY,
+  LocationSource,
   RESCUE_RADIUS_OPTIONS_M,
   RescueCaseSort,
   Urgency,
   formatDistance,
   formatWaitDuration,
   isLongWait,
-  locationAccuracyWarning,
   openCaseStatusLabel,
   type IncidentType,
   type RescueRadiusM,
@@ -40,6 +40,8 @@ import { TriageTag } from "@/features/cases/components/TriageTag";
 import { useCapabilityFilter } from "@/features/cases/use-capability-filter";
 import { DEFAULT_THAILAND_CENTER } from "@/features/sos/draft-storage";
 import { RescueLiveStatus } from "./RescueLiveStatus";
+import { LocationAccuracyBadge } from "./LocationAccuracyBadge";
+import { OnBehalfBadge } from "./OnBehalfBadge";
 import { UnitScopeNote } from "./UnitScopeNote";
 import { DutyModeToggle } from "./DutyModeToggle";
 import { useTeamMarkers, type TeamLocation } from "./TeamMarkers";
@@ -798,7 +800,8 @@ export function RescueMap({
                 data-urgency={c.urgency}
                 data-status={c.status}
                 data-incident={c.incident_type}
-                aria-label={`หมุดเคส ${c.caseCode} ${INCIDENT_REGISTRY[c.incident_type].label.th} ความเร่งด่วน ${c.urgency}`}
+                data-on-behalf={c.reportedOnBehalf ? "true" : undefined}
+                aria-label={`หมุดเคส ${c.caseCode} ${INCIDENT_REGISTRY[c.incident_type].label.th} ความเร่งด่วน ${c.urgency}${c.reportedOnBehalf ? " แจ้งแทน" : ""}`}
                 onClick={() => setSelectedCase(c)}
                 style={{
                   position: "absolute",
@@ -808,9 +811,17 @@ export function RescueMap({
                 }}
                 className={`pointer-events-auto flex size-10 items-center justify-center rounded-full border-3 border-white text-white shadow-md transition-transform hover:scale-110 active:scale-95 ${
                   URGENCY_COLORS[c.urgency]?.bgClass ?? "bg-primary-600"
-                }`}
+                } ${c.reportedOnBehalf ? "ring-2 ring-indigo-600 ring-offset-1" : ""}`}
               >
                 <PinIcon incidentType={c.incident_type} />
+                {c.reportedOnBehalf && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-indigo-700 px-1.5 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap text-white shadow"
+                  >
+                    {c.locationSource === LocationSource.ADMIN_AREA ? "แจ้งแทน·ตำบล" : "แจ้งแทน"}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -885,7 +896,6 @@ function CaseDetailSheet({
 }) {
   const waitingMs = now - new Date(item.createdAt).getTime();
   const longWait = isLongWait(waitingMs);
-  const accuracy = locationAccuracyWarning(item.locationSource, item.accuracyM);
   const peopleSummary = summarizePeople(item.people);
 
   return (
@@ -934,6 +944,11 @@ function CaseDetailSheet({
         overrideReason={item.overrideReason}
       />
 
+      <OnBehalfBadge
+        reportedOnBehalf={item.reportedOnBehalf}
+        locationSource={item.locationSource}
+      />
+
       {/* เกณฑ์ TF-22: เคสที่ยังไม่มีคนรับ แสดงว่ารอมาแล้วกี่ชั่วโมงกี่นาที */}
       {item.status === "NEW" ? (
         <div className="flex items-center gap-2">
@@ -970,15 +985,11 @@ function CaseDetailSheet({
 
       {item.area && <p className="text-text-secondary text-sm">{item.area}</p>}
 
-      {accuracy && (
-        <p
-          className={`rounded-lg px-3 py-2 text-sm ${
-            accuracy.level === "danger" ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-700"
-          }`}
-        >
-          {accuracy.text}
-        </p>
-      )}
+      <LocationAccuracyBadge
+        source={item.locationSource}
+        accuracyM={item.accuracyM}
+        reportedOnBehalf={item.reportedOnBehalf}
+      />
 
       <div className="mt-2 flex flex-wrap gap-3">
         <Link

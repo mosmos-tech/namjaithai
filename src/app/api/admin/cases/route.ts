@@ -42,6 +42,22 @@ export async function GET(request: NextRequest) {
       headers: noStore,
     });
   }
+  const detail = request.nextUrl.searchParams.get("detail");
+  if (detail) {
+    if (!z.uuid().safeParse(detail).success)
+      return NextResponse.json({ error: "invalid" }, { status: 400, headers: noStore });
+    const { data, error } = await db
+      .from("case_sensitive_details")
+      .select("details")
+      .eq("case_id", detail)
+      .maybeSingle<{ details: Record<string, unknown> }>();
+    if (error)
+      return NextResponse.json({ error: "load_failed" }, { status: 500, headers: noStore });
+    return NextResponse.json(
+      { dangerSignsUnknown: data?.details?.dangerSignsUnknown === true },
+      { headers: noStore },
+    );
+  }
   const nearby = request.nextUrl.searchParams.get("nearby");
   if (nearby) {
     if (!z.uuid().safeParse(nearby).success)
@@ -61,7 +77,7 @@ export async function GET(request: NextRequest) {
   let query = db
     .from("cases")
     .select(
-      "id,case_code,status,urgency,incident_type,created_at,province,district,landmark,assigned_unit_id,assigned_rescuer_id,duplicate_of_case_id,version,is_demo",
+      "id,case_code,status,urgency,incident_type,created_at,province,district,landmark,assigned_unit_id,assigned_rescuer_id,duplicate_of_case_id,version,is_demo,reported_on_behalf,location_source,accuracy_m,details",
     )
     // TF-70: คิวแอดมินเป็นงานจริง ไม่รวมเคสตัวอย่าง
     .eq("is_demo", false)

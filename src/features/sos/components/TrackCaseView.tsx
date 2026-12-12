@@ -244,6 +244,18 @@ function TrackedCaseDetail({
         </section>
       )}
       <section className="bg-bg-surface rounded-[14px] p-5 sm:p-8" data-testid="track-panel">
+        {data.reportedOnBehalf && (
+          <p
+            data-testid="track-on-behalf"
+            className="mb-3 rounded-[10px] border border-indigo-200 bg-indigo-50 px-3 py-2 text-base font-semibold text-indigo-800"
+          >
+            {data.victimRelationship
+              ? format(t.track.onBehalfBannerWithRelation, {
+                  relationship: data.victimRelationship,
+                })
+              : t.track.onBehalfBanner}
+          </p>
+        )}
         <span
           className={`inline-block rounded-[8px] px-3 py-1 text-base font-semibold ${BADGE_TONE[view.tone]}`}
         >
