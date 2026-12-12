@@ -1,6 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  formatCanSelfEvacuate,
+  formatRevealedContacts,
+  UNKNOWN_PROXY_ANSWER_LABEL,
+  type RevealedContactInput,
+} from "@/lib/domain";
+import { LocationAccuracyBadge } from "@/features/rescue/components/LocationAccuracyBadge";
+import { OnBehalfBadge } from "@/features/rescue/components/OnBehalfBadge";
 
 type Case = {
   id: string;
@@ -17,14 +25,13 @@ type Case = {
   duplicate_of_case_id: string | null;
   version: number;
   is_demo: boolean;
+  reported_on_behalf?: boolean;
+  location_source?: string | null;
+  accuracy_m?: number | null;
+  details?: Record<string, unknown> | null;
 };
 type Unit = { id: string; name: string; province: string; source: string };
-type Contact = {
-  name: string | null;
-  phone: string | null;
-  lineId: string | null;
-  address: string | null;
-};
+type Contact = RevealedContactInput;
 type Nearby = { id: string; case_code: string; status: string; distance_m: number };
 const urgency: Record<string, string> = { RED: "วิกฤต", YELLOW: "เร่งด่วน", GREEN: "ทั่วไป" };
 const status: Record<string, string> = {
@@ -50,6 +57,7 @@ export function AdminCases() {
   const selectedId = useRef<string | null>(null);
   const [nearby, setNearby] = useState<Nearby[]>([]);
   const [contacts, setContacts] = useState<Contact[] | null>(null);
+  const [dangerSignsUnknown, setDangerSignsUnknown] = useState(false);
   const [unitId, setUnitId] = useState("");
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
@@ -77,9 +85,22 @@ export function AdminCases() {
     setSelected(item);
     setNearby([]);
     setContacts(null);
+    setDangerSignsUnknown(false);
     setUnitId("");
     setReason("");
     setMessage("");
+    void (async () => {
+      try {
+        const res = await fetch(`/api/admin/cases?detail=${item.id}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (selectedId.current === item.id) {
+          setDangerSignsUnknown(data.dangerSignsUnknown === true);
+        }
+      } catch {
+        // ข้อมูลเพิ่มเติมโหลดไม่สำเร็จ ไม่บล็อกการทำงานอื่นของแอดมิน
+      }
+    })();
     if (closed) return;
     try {
       const response = await fetch(`/api/admin/cases?nearby=${item.id}`);
@@ -193,6 +214,15 @@ export function AdminCases() {
               <br />
               {item.province ?? "ไม่ระบุจังหวัด"} {item.district} ·{" "}
               {new Date(item.created_at).toLocaleString("th-TH")}
+              {item.reported_on_behalf && (
+                <span className="mt-2 block">
+                  <OnBehalfBadge
+                    reportedOnBehalf={item.reported_on_behalf}
+                    locationSource={item.location_source}
+                    compact
+                  />
+                </span>
+              )}
             </button>
           ))}
           <div className="flex gap-2">
@@ -224,10 +254,30 @@ export function AdminCases() {
           {selected ? (
             <>
               <h2 className="text-xl font-bold">เคส {selected.case_code}</h2>
+              <OnBehalfBadge
+                reportedOnBehalf={selected.reported_on_behalf}
+                locationSource={selected.location_source}
+              />
+              <LocationAccuracyBadge
+                source={selected.location_source}
+                accuracyM={selected.accuracy_m}
+                reportedOnBehalf={selected.reported_on_behalf}
+              />
               <p>
                 {selected.landmark} · {selected.incident_type}
               </p>
               <p>สถานะ: {status[selected.status] ?? selected.status}</p>
+              {formatCanSelfEvacuate(selected.details?.canSelfEvacuate) && (
+                <p data-testid="admin-can-self-evacuate">
+                  ออกจากที่เกิดเหตุเองได้ไหม:{" "}
+                  {formatCanSelfEvacuate(selected.details?.canSelfEvacuate)}
+                </p>
+              )}
+              {dangerSignsUnknown && (
+                <p data-testid="admin-danger-signs-unknown">
+                  สัญญาณอันตราย: {UNKNOWN_PROXY_ANSWER_LABEL}
+                </p>
+              )}
               <p>
                 หน่วย:{" "}
                 {units.find((u) => u.id === selected.assigned_unit_id)?.name ?? "ยังไม่มอบหมาย"}
@@ -240,14 +290,26 @@ export function AdminCases() {
                   แสดงข้อมูลติดต่อ
                 </button>
                 {contacts?.length === 0 && <p>ไม่มีข้อมูลติดต่อ</p>}
-                {contacts?.map((c, i) => (
-                  <div key={i} className="rounded-lg border p-3">
-                    <p>ชื่อ: {c.name || "ไม่ระบุ"}</p>
-                    <p>โทร: {c.phone || "ไม่ระบุ"}</p>
-                    <p>LINE: {c.lineId || "ไม่ระบุ"}</p>
-                    <p>ที่อยู่: {c.address || "ไม่ระบุ"}</p>
-                  </div>
-                ))}
+                {contacts &&
+                  formatRevealedContacts(contacts, selected.reported_on_behalf).map((c, i) => (
+                    <div
+                      key={`${c.role}-${i}`}
+                      data-testid={`admin-contact-${c.role.toLowerCase()}`}
+                      className="rounded-lg border p-3"
+                    >
+                      {c.heading && <p className="font-semibold">{c.heading}</p>}
+                      <p>ชื่อ: {c.name || "ไม่ระบุ"}</p>
+                      {c.noPhoneNotice ? (
+                        <p className="font-semibold text-amber-800" data-testid="admin-victim-no-phone">
+                          {c.noPhoneNotice}
+                        </p>
+                      ) : (
+                        <p>โทร: {c.phone || "ไม่ระบุ"}</p>
+                      )}
+                      <p>LINE: {c.lineId || "ไม่ระบุ"}</p>
+                      <p>ที่อยู่: {c.address || "ไม่ระบุ"}</p>
+                    </div>
+                  ))}
               </div>
               {!closed && (
                 <>

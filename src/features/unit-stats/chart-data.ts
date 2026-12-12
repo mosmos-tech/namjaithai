@@ -1,5 +1,6 @@
 import {
   fullPeriodLabel,
+  hasProxyConfirmed,
   INCIDENT_REGISTRY,
   INCIDENT_TYPE_ORDER,
   incidentTypesIn,
@@ -44,15 +45,22 @@ const SERIES_COLORS = [
 ];
 const colorOf = (type: IncidentType) => SERIES_COLORS[INCIDENT_TYPE_ORDER.indexOf(type) % 8];
 
-/** TF-57 /unit/dashboard: ช่วยสำเร็จ (ผู้แจ้งยืนยัน) แยกสีตามประเภทเหตุ */
+/** TF-57 /unit/dashboard: ช่วยสำเร็จ (ผู้แจ้งยืนยัน) แยกสีตามประเภทเหตุ · แยกคอลัมน์ผู้แจ้งแทนยืนยันเมื่อมีเคส PROXY_CONFIRMED */
 export function incidentChartData(bars: UnitPeriodBar[], period: "month" | "day"): ChartData {
   const types = incidentTypesIn(bars);
-  return {
-    series: types.map((type) => ({
+  const includeProxy = hasProxyConfirmed(bars);
+  const series: ChartSeries[] = [
+    ...types.map((type) => ({
       key: type,
       label: INCIDENT_REGISTRY[type].label.th,
       color: colorOf(type),
     })),
+    ...(includeProxy
+      ? [{ key: "PROXY_CONFIRMED", label: "ผู้แจ้งแทนยืนยัน", color: "#4f46e5" }]
+      : []),
+  ];
+  return {
+    series,
     bars: bars.map((bar) => ({
       key: bar.key,
       label: bar.label,
@@ -60,7 +68,10 @@ export function incidentChartData(bars: UnitPeriodBar[], period: "month" | "day"
       axisLabel: bar.axisLabel,
       axisOnNarrow: bar.axisOnNarrow,
       axisOnWide: bar.axisOnWide,
-      values: types.map((type) => bar.helpedByType[type] ?? 0),
+      values: [
+        ...types.map((type) => bar.helpedByType[type] ?? 0),
+        ...(includeProxy ? [bar.proxyConfirmed] : []),
+      ],
     })),
     legendLabel: "ประเภทเหตุในกราฟ",
     totalLabel: "ช่วยสำเร็จ",
@@ -69,6 +80,7 @@ export function incidentChartData(bars: UnitPeriodBar[], period: "month" | "day"
       columns: [
         "ช่วยสำเร็จ",
         ...types.map((type) => INCIDENT_REGISTRY[type].label.th),
+        ...(includeProxy ? ["ผู้แจ้งแทนยืนยัน"] : []),
         "ปิดโดยหัวหน้า",
         "ส่งต่อ",
         "ปล่อยเคส",
@@ -77,6 +89,7 @@ export function incidentChartData(bars: UnitPeriodBar[], period: "month" | "day"
       rows: bars.map((bar) => [
         bar.helped,
         ...types.map((type) => bar.helpedByType[type] ?? 0),
+        ...(includeProxy ? [bar.proxyConfirmed] : []),
         bar.leadClosed,
         bar.referred,
         bar.released,

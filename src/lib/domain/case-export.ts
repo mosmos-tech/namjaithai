@@ -46,6 +46,7 @@ const URGENCY_LABEL: Record<CaseExportRow["urgency"], string> = {
 
 const CLOSE_CONFIRMATION_LABEL: Record<string, string> = {
   REPORTER_CONFIRMED: "ผู้แจ้งยืนยัน",
+  PROXY_CONFIRMED: "ผู้แจ้งแทนยืนยัน",
   LEAD_UNCONFIRMED: "หัวหน้าปิดโดยไม่ได้รับการยืนยัน",
 };
 
