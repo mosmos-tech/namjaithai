@@ -79,8 +79,10 @@ export default function Step3LocationMap({
     onPinChangeRef.current = onPinChange;
   }, [onPinChange]);
 
-  const activeLat = lat ?? accuracyCircle?.lat ?? DEFAULT_THAILAND_CENTER.lat;
-  const activeLng = lng ?? accuracyCircle?.lng ?? DEFAULT_THAILAND_CENTER.lng;
+  const focusCenterLat = focusBounds ? (focusBounds.south + focusBounds.north) / 2 : undefined;
+  const focusCenterLng = focusBounds ? (focusBounds.west + focusBounds.east) / 2 : undefined;
+  const activeLat = lat ?? accuracyCircle?.lat ?? focusCenterLat ?? DEFAULT_THAILAND_CENTER.lat;
+  const activeLng = lng ?? accuracyCircle?.lng ?? focusCenterLng ?? DEFAULT_THAILAND_CENTER.lng;
   const hasExplicitPin = typeof lat === "number" && typeof lng === "number";
 
   useEffect(() => {

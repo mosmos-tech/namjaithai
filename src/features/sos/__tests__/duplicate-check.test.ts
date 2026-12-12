@@ -59,8 +59,8 @@ function createDuplicateAwareRpcMock(
     const candidate = findDuplicateCandidate(
       {
         phone: payload.phone,
-        lat: payload.lat,
-        lng: payload.lng,
+        lat: payload.lat ?? 0,
+        lng: payload.lng ?? 0,
       },
       cases,
       now,
@@ -195,7 +195,7 @@ describe("TF-16: ตรวจเคสซ้ำ (Duplicate Case Check)", () => {
     if (res.status !== 409) throw new Error("Expected 409");
 
     expect(res.body.code).toBe("DUPLICATE_CANDIDATE");
-    expect(res.body.matchReason).toBe(DuplicateMatchReason.NEARBY_50M);
+    expect(res.body.matchReason).toBe(DuplicateMatchReason.NEARBY);
     // TF-74: คนละเบอร์ = เคสของคนอื่น ส่งคำขอของตัวเองได้อย่างเดียว ไม่มีข้อมูลเคสเดิม
     expect(res.body.options).toEqual(["CREATE_NEW"]);
     expect(res.body.error).toBe("มีคนแจ้งเหตุใกล้คุณแล้ว ทีมกู้ภัยจะเห็นทั้งสองเคส");

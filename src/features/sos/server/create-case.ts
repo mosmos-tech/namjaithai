@@ -112,6 +112,7 @@ export interface CreateSosCaseSupplementResponse {
 }
 
 export interface CreateSosCaseValidationErrorResponse {
+  code?: string;
   error: string;
   fieldErrors: Record<string, string[] | undefined>;
   formErrors: string[];
@@ -452,7 +453,7 @@ export async function handleCreateSosCase(params: {
         };
         const matchReason = detail.matchReason;
         const promptMessage =
-          matchReason === "NEARBY_50M"
+          matchReason === "NEARBY"
             ? "มีคนแจ้งเหตุใกล้คุณแล้ว ทีมกู้ภัยจะเห็นทั้งสองเคส"
             : "เบอร์โทรศัพท์นี้มีคำขอที่ยังเปิดอยู่ ต้องการอัปเดตเคสเดิม หรือสร้างเคสใหม่?";
 
@@ -471,11 +472,12 @@ export async function handleCreateSosCase(params: {
       }
     }
 
-    // TF-101B: แจ้งแทนยังไม่เปิดใช้ (สวิตช์ REPORT_ON_BEHALF ปิด — TF-101A)
+    // TF-101B/C: แจ้งแทนยังไม่เปิดใช้ (สวิตช์ REPORT_ON_BEHALF ปิด — TF-101A)
     if (error.code === "SOS50") {
       return {
         status: 403,
         body: {
+          code: "REPORT_ON_BEHALF_DISABLED",
           error: "ยังแจ้งแทนคนอื่นทางเว็บไม่ได้ กรุณาโทรสายด่วน 1669 / 1784",
           fieldErrors: {},
           formErrors: [],

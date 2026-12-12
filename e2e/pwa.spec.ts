@@ -1066,3 +1066,108 @@ test("TF-94 คู่มือ /survival และ /en/survival เปิดไ�
     await context.setOffline(false);
   }
 });
+
+// TF-101C: ออฟไลน์แจ้งแทนคนอื่น — ใช้ไฟล์รายชื่อตำบล static ที่ SW แคชไว้ + ส่งเข้าคิวด้วย ADMIN_AREA + subdistrictCode
+test("TF-101C ออฟไลน์แจ้งแทนคนอื่น เลือกตำบลอย่างเดียวจากแคช SW แล้วเข้าคิวด้วย ADMIN_AREA", async ({
+  page,
+  context,
+}) => {
+  await offlineReady(page);
+  // ตรวจว่า SW แคช /geo/admin-areas.json ไว้แล้ว (ไม่โหลดบนหน้าแรก แต่พร้อมใช้ตอนออฟไลน์)
+  const adminAreasCached = await page.evaluate(() =>
+    caches.match("/geo/admin-areas.json").then(Boolean),
+  );
+  expect(adminAreasCached).toBe(true);
+
+  // จำลองสวิตช์เปิดเฉพาะ context นี้ (ไม่แก้ DB ร่วมกับ worker อื่น) เพื่อให้จำค่าลง localStorage
+  await page.route(/\/rest\/v1\/feature_flags/, (route) =>
+    route.fulfill({ status: 200, json: [{ is_enabled: true }] }),
+  );
+  await page.goto("/request");
+  await expect(page.getByTestId("report-mode-ON_BEHALF")).toBeVisible({ timeout: 10_000 });
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("namjaithai-flag-report-on-behalf")))
+    .toBe("true");
+
+  await context.setOffline(true);
+  try {
+    const offlinePage = await context.newPage();
+    await offlinePage.goto("/request");
+    await expect(offlinePage.getByTestId("report-mode-ON_BEHALF")).toBeVisible();
+
+    // ขั้น 1: น้ำท่วม + แจ้งแทนคนอื่น
+    await offlinePage.getByTestId("incident-type-FLOOD").click();
+    await offlinePage.getByTestId("report-mode-ON_BEHALF").click();
+    await offlinePage.getByRole("button", { name: /^ถัดไป/ }).filter({ visible: true }).click();
+
+    // ขั้น 2: ไม่ทราบ
+    await expect(offlinePage.getByText("ขั้นที่ 2 จาก 5")).toBeVisible();
+    await offlinePage.getByTestId("danger-signs-unknown").click();
+    await offlinePage.getByTestId("self-evac-unknown").click();
+    await offlinePage.getByRole("button", { name: /^ถัดไป/ }).filter({ visible: true }).click();
+
+    // ขั้น 3: ออฟไลน์ — ไม่มีปุ่ม GPS, ไม่มีแผนที่, โหลดจังหวัด/อำเภอ/ตำบลจาก /geo/admin-areas.json ที่แคชไว้
+    await expect(offlinePage.getByText("ขั้นที่ 3 จาก 5")).toBeVisible();
+    await expect(offlinePage.getByTestId("gps-locate-button")).toHaveCount(0);
+    await expect(offlinePage.getByTestId("on-behalf-offline-admin-area-notice")).toBeVisible();
+    await expect(offlinePage.locator("#sos-province option")).toHaveCount(78, { timeout: 10_000 });
+    await offlinePage.locator("#sos-province").selectOption("10");
+    await expect(offlinePage.locator("#sos-district option")).not.toHaveCount(1, { timeout: 10_000 });
+    await offlinePage.locator("#sos-district").selectOption("1001");
+    await expect(offlinePage.locator("#sos-subdistrict option")).not.toHaveCount(1, {
+      timeout: 10_000,
+    });
+    await offlinePage.locator("#sos-subdistrict").selectOption("100101");
+    await offlinePage.locator("#sos-landmark").fill("บ้านไม้ 2 ชั้น ริมคลอง (ออฟไลน์)");
+    await offlinePage.getByRole("button", { name: /^ถัดไป/ }).filter({ visible: true }).click();
+
+    // ขั้น 4
+    await expect(offlinePage.getByText("ขั้นที่ 4 จาก 5")).toBeVisible();
+    await offlinePage.getByRole("button", { name: /^ถัดไป/ }).filter({ visible: true }).click();
+
+    // ขั้น 5: กรอกข้อมูลผู้ประสบภัย + ผู้แจ้ง + ยินยอม 3 ข้อ → ส่งเข้าคิวออฟไลน์
+    await expect(offlinePage.getByText("ขั้นที่ 5 จาก 5")).toBeVisible();
+    await offlinePage.getByTestId("input-victim-name").fill("สมศรี ออฟไลน์");
+    await offlinePage.getByTestId("input-victim-relationship").fill("แม่");
+    await offlinePage.getByTestId("input-contact-name").fill("สมชาย ออฟไลน์");
+    await offlinePage.getByTestId("input-contact-phone").fill(randomPhone());
+    await offlinePage.getByRole("checkbox", { name: /^ยินยอมให้ใช้ข้อมูลเพื่อ/ }).check();
+    await offlinePage.getByRole("checkbox", { name: /^ยินยอมให้ใช้ข้อมูลสุขภาพ/ }).check();
+    await offlinePage.getByTestId("checkbox-third-party-consent").check();
+    await offlinePage.getByTestId("step5-submit-button").click();
+
+    await expect(
+      offlinePage.getByRole("heading", { name: /บันทึกไว้ในเครื่องแล้ว — ยังไม่ถึงทีมกู้ภัย/ }),
+    ).toBeVisible({ timeout: 15_000 });
+    // SMS (TF-36) ไม่รองรับโหมดแจ้งแทนในรอบนี้
+    await expect(offlinePage.getByRole("link", { name: "ส่งทาง SMS" })).toHaveCount(0);
+
+    // ตรวจ payload จริงใน IndexedDB: ต้องส่งด้วย ADMIN_AREA + subdistrictCode โดยไม่มี lat/lng
+    const queuedBody = await offlinePage.evaluate(async () => {
+      const idb = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open("namjaithai-offline-sos");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      return await new Promise<string>((resolve, reject) => {
+        const req = idb.transaction("queue").objectStore("queue").get("current");
+        req.onsuccess = () => resolve(req.result.body as string);
+        req.onerror = () => reject(req.error);
+      });
+    });
+    const parsed = JSON.parse(queuedBody) as Record<string, unknown>;
+    expect(parsed.locationSource).toBe("ADMIN_AREA");
+    expect(parsed.subdistrictCode).toBe(100101);
+    expect(parsed.lat).toBeUndefined();
+    expect(parsed.lng).toBeUndefined();
+    expect(parsed.atScene).toBeUndefined();
+    expect(parsed.dangerSignsUnknown).toBe(true);
+    expect(parsed.canSelfEvacuate).toBe("UNKNOWN");
+    expect(parsed.onBehalf).toEqual({
+      victimName: "สมศรี ออฟไลน์",
+      relationship: "แม่",
+    });
+  } finally {
+    await context.setOffline(false);
+  }
+});

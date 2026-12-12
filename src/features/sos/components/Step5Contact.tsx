@@ -14,6 +14,11 @@ import { useI18n } from "../../../lib/i18n/I18nProvider";
 import { format } from "../../../lib/i18n/locale";
 
 interface Step5ContactProps {
+  isOnBehalf?: boolean;
+  victimName?: string;
+  victimRelationship?: string;
+  victimPhone?: string;
+  thirdPartyConsent?: boolean;
   name: string;
   phone: string;
   lineId: string;
@@ -21,7 +26,7 @@ interface Step5ContactProps {
   photos: SosDraftPhoto[];
   consent: boolean;
   healthConsent: boolean;
-  onConsentChange: (field: "consent" | "healthConsent", value: boolean) => void;
+  onConsentChange: (field: "consent" | "healthConsent" | "thirdPartyConsent", value: boolean) => void;
   errors: Step5ValidationErrors;
   isSubmitting?: boolean;
   isSlowSubmitting?: boolean;
@@ -32,6 +37,10 @@ interface Step5ContactProps {
   /** TF-74: กล่องถามเมื่อพบเคสที่อาจซ้ำ (DuplicateCasePrompt) แสดงใต้ข้อความแจ้งผล */
   duplicatePrompt?: ReactNode;
   onChangeField: (field: "name" | "phone" | "lineId" | "notes", value: string) => void;
+  onChangeVictimField?: (
+    field: "victimName" | "victimRelationship" | "victimPhone",
+    value: string,
+  ) => void;
   onAddPhoto: (photo: SosDraftPhoto) => void;
   onRemovePhoto: (photoId: string) => void;
   onPrev: () => void;
@@ -47,6 +56,11 @@ interface Step5ContactProps {
  * - แนบรูปถ่ายไม่เกิน 3 รูป โดยบีบอัดให้เหลือไม่เกิน 500 KB ต่อรูปก่อนอัปโหลด
  */
 export function Step5Contact({
+  isOnBehalf = false,
+  victimName = "",
+  victimRelationship = "",
+  victimPhone = "",
+  thirdPartyConsent = false,
   name,
   phone,
   lineId,
@@ -64,6 +78,7 @@ export function Step5Contact({
   submitSuccessMessage = null,
   duplicatePrompt = null,
   onChangeField,
+  onChangeVictimField,
   onAddPhoto,
   onRemovePhoto,
   onPrev,
@@ -130,9 +145,11 @@ export function Step5Contact({
             id="step5-contact-heading"
             className="font-heading text-text-primary text-xl font-bold sm:text-[22px]"
           >
-            {t.step5.heading}
+            {isOnBehalf ? t.step5.onBehalfHeading : t.step5.heading}
           </h2>
-          <p className="text-text-secondary mt-1 text-base">{t.step5.hint}</p>
+          <p className="text-text-secondary mt-1 text-base">
+            {isOnBehalf ? t.step5.onBehalfHint : t.step5.hint}
+          </p>
         </div>
 
         {/* ป้ายแจ้งความเป็นส่วนตัวตาม CLAUDE.md */}
@@ -142,6 +159,110 @@ export function Step5Contact({
             <strong>{t.step5.privacyTitle}</strong> {t.step5.privacyBody}
           </p>
         </div>
+
+        {/* TF-101C: ข้อมูลผู้ประสบภัย (แสดงเฉพาะโหมดแจ้งแทนคนอื่น) */}
+        {isOnBehalf && (
+          <div
+            data-testid="on-behalf-victim-section"
+            className="border-primary-500/30 bg-bg-subtle/40 space-y-4 rounded-[12px] border p-4"
+          >
+            <h3 className="font-heading text-text-primary text-lg font-bold">
+              {t.step5.victimSectionTitle}
+            </h3>
+
+            <div>
+              <label
+                htmlFor="sos-victim-name"
+                className="font-heading text-text-primary block text-base font-bold"
+              >
+                {t.step5.victimNameLabel} <span className="text-red-600">*</span>
+              </label>
+              <input
+                id="sos-victim-name"
+                data-testid="input-victim-name"
+                type="text"
+                maxLength={100}
+                value={victimName}
+                onChange={(e) => onChangeVictimField?.("victimName", e.target.value)}
+                placeholder={t.step5.victimNamePlaceholder}
+                className="border-border-strong bg-bg-surface text-text-primary placeholder:text-text-secondary/70 focus:border-primary-600 mt-1.5 h-12 min-h-[48px] w-full rounded-[10px] border px-4 text-base focus:outline-none"
+              />
+              {errors.victimName && (
+                <p
+                  role="alert"
+                  data-testid="error-victim-name"
+                  className="font-heading mt-1.5 text-sm font-semibold text-red-600 sm:text-base"
+                >
+                  • {errors.victimName}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="sos-victim-relationship"
+                className="font-heading text-text-primary block text-base font-bold"
+              >
+                {t.step5.relationshipLabel} <span className="text-red-600">*</span>
+              </label>
+              <input
+                id="sos-victim-relationship"
+                data-testid="input-victim-relationship"
+                type="text"
+                maxLength={50}
+                value={victimRelationship}
+                onChange={(e) => onChangeVictimField?.("victimRelationship", e.target.value)}
+                placeholder={t.step5.relationshipPlaceholder}
+                className="border-border-strong bg-bg-surface text-text-primary placeholder:text-text-secondary/70 focus:border-primary-600 mt-1.5 h-12 min-h-[48px] w-full rounded-[10px] border px-4 text-base focus:outline-none"
+              />
+              {errors.victimRelationship && (
+                <p
+                  role="alert"
+                  data-testid="error-victim-relationship"
+                  className="font-heading mt-1.5 text-sm font-semibold text-red-600 sm:text-base"
+                >
+                  • {errors.victimRelationship}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="sos-victim-phone"
+                className="font-heading text-text-primary block text-base font-bold"
+              >
+                {t.step5.victimPhoneLabel}{" "}
+                <span className="text-text-secondary text-sm font-normal">{t.step5.optional}</span>
+              </label>
+              <p className="text-text-secondary mt-0.5 text-sm">{t.step5.victimPhoneHint}</p>
+              <input
+                id="sos-victim-phone"
+                data-testid="input-victim-phone"
+                type="tel"
+                inputMode="tel"
+                value={victimPhone}
+                onChange={(e) => onChangeVictimField?.("victimPhone", e.target.value)}
+                placeholder={t.step5.victimPhonePlaceholder}
+                className="border-border-strong bg-bg-surface text-text-primary placeholder:text-text-secondary/70 focus:border-primary-600 mt-1.5 h-12 min-h-[48px] w-full rounded-[10px] border px-4 font-mono text-base placeholder:font-sans focus:outline-none"
+              />
+              {errors.victimPhone && (
+                <p
+                  role="alert"
+                  data-testid="error-victim-phone"
+                  className="font-heading mt-1.5 text-sm font-semibold text-red-600 sm:text-base"
+                >
+                  • {errors.victimPhone}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {isOnBehalf && (
+          <h3 className="font-heading text-text-primary text-lg font-bold">
+            {t.step5.reporterSectionTitle}
+          </h3>
+        )}
 
         {/* 1. ชื่อผู้แจ้ง */}
         <div>
@@ -415,6 +536,29 @@ export function Step5Contact({
             />
             <span>{t.step5.healthConsent}</span>
           </label>
+          {isOnBehalf && (
+            <div>
+              <label className="flex min-h-12 items-start gap-3 text-base">
+                <input
+                  type="checkbox"
+                  data-testid="checkbox-third-party-consent"
+                  className="mt-1 size-6 shrink-0"
+                  checked={thirdPartyConsent}
+                  onChange={(e) => onConsentChange("thirdPartyConsent", e.target.checked)}
+                />
+                <span>{t.step5.thirdPartyConsent}</span>
+              </label>
+              {errors.thirdPartyConsent && (
+                <p
+                  role="alert"
+                  data-testid="error-third-party-consent"
+                  className="font-heading mt-1 text-sm font-semibold text-red-600"
+                >
+                  • {errors.thirdPartyConsent}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* กล่องแจ้งเตือนรวมเมื่อกรอกข้อมูลขั้นที่ 5 ไม่ครบ */}
@@ -458,7 +602,7 @@ export function Step5Contact({
         )}
       </section>
 
-      {/* ปุ่มช่วยเหลือด่วนระหว่างรอนานเกิน 5 วินาที (TF-69) */}
+      {/* ปุ่มช่วยเหลือด่วนระหว่างรอนานเกิน 5 วินาที (TF-69; TF-101C ซ่อน SMS ในโหมดแจ้งแทน) */}
       {isSubmitting && isSlowSubmitting && (
         <div
           role="status"
@@ -466,8 +610,12 @@ export function Step5Contact({
           data-testid="step5-slow-submit-fallback"
           className="rounded-[12px] border-2 border-amber-600 bg-amber-50 p-4 text-base text-amber-950"
         >
-          <p className="font-heading font-bold">{t.step5.slowTitle}</p>
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <p className="font-heading font-bold">
+            {isOnBehalf ? t.step5.slowTitleOnBehalf : t.step5.slowTitle}
+          </p>
+          <div
+            className={`mt-3 grid grid-cols-1 gap-2 ${isOnBehalf ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}
+          >
             <a
               href="tel:1669"
               data-testid="step5-slow-call-1669"
@@ -482,17 +630,21 @@ export function Step5Contact({
             >
               {t.step5.call1784}
             </a>
-            <a
-              href={slowSmsHref}
-              data-testid="step5-slow-sms"
-              className="flex min-h-[48px] items-center justify-center rounded-xl border-2 border-amber-700 bg-white px-4 py-3 text-center text-base font-bold text-amber-950 transition-colors hover:bg-amber-100"
-            >
-              {t.step5.sendBySms}
-            </a>
+            {!isOnBehalf && (
+              <a
+                href={slowSmsHref}
+                data-testid="step5-slow-sms"
+                className="flex min-h-[48px] items-center justify-center rounded-xl border-2 border-amber-700 bg-white px-4 py-3 text-center text-base font-bold text-amber-950 transition-colors hover:bg-amber-100"
+              >
+                {t.step5.sendBySms}
+              </a>
+            )}
           </div>
-          <p className="mt-2 text-xs text-amber-900">
-            {slowSmsToSystem ? t.step5.smsToSystemHint : t.step5.smsToContactHint}
-          </p>
+          {!isOnBehalf && (
+            <p className="mt-2 text-xs text-amber-900">
+              {slowSmsToSystem ? t.step5.smsToSystemHint : t.step5.smsToContactHint}
+            </p>
+          )}
         </div>
       )}
 

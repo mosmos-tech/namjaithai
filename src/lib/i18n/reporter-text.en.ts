@@ -60,6 +60,13 @@ export const REPORTER_TEXT_EN: ReporterText = {
       "You must be at the scene yourself so the location pin is accurate (you cannot report for someone else)",
     atSceneYes: "I am at the scene",
     atSceneNo: "I am not at the scene",
+    whoNeedsHelpHeading: "Who needs help?",
+    whoNeedsHelpHint:
+      'If you are not at the scene, choose "Someone else" and drop a pin at their location',
+    reportForSelf: "Myself",
+    reportForSelfHint: "I am at the scene right now",
+    reportOnBehalf: "Someone else",
+    reportOnBehalfHint: "Reporting for family or someone who cannot reach help",
     notAtSceneTitle:
       "You cannot report for someone else — please call an emergency hotline instead",
     notAtSceneBody:
@@ -98,9 +105,11 @@ export const REPORTER_TEXT_EN: ReporterText = {
     dangerHeading: "Is any of the following happening now?",
     dangerHint: 'You can choose more than one. If none apply, tap "None of these".',
     noneOfThese: "None of these",
+    dangerSignsUnknown: "Don't know",
     selfEvacHeading: "Can you get out of there by yourself?",
     selfEvacYes: "Yes, I can get out",
     selfEvacNo: "No, I am trapped",
+    selfEvacUnknown: "Don't know",
     detailsHeading: "Incident details: {incident}",
     detailsHint:
       "Answer a few short questions so the rescue team can bring the right equipment for your situation",
@@ -159,6 +168,19 @@ export const REPORTER_TEXT_EN: ReporterText = {
     gmapsShortLinkFailed:
       "The short Google Maps link cannot be opened right now. Please use the GPS button or drop a pin on the map instead.",
     heading: "Where are you?",
+    onBehalfHeading: "Where is the person who needs help?",
+    onBehalfHintOnline:
+      "Choose the victim's province, district, and subdistrict first, then tap or drag the pin on the map (your device GPS is not used)",
+    onBehalfHintOffline:
+      "You are offline. Choose the victim's province, district, and subdistrict and add a clear landmark — the request will use the subdistrict center",
+    onBehalfNoGpsNotice:
+      "Reporting for someone else: your device GPS is disabled so we do not send your own location by mistake",
+    onBehalfAdminAreaNotice:
+      "Offline mode: the selected subdistrict center will be used. Please give a detailed address and landmark.",
+    onBehalfAreaHeading: "Victim's area",
+    onBehalfAreaHint: "Province, district, and subdistrict are required",
+    onBehalfMapHeading: "Pin the victim's location on the map",
+    onBehalfMapHint: "Tap or drag the blue pin to where the victim is located",
     hintMobile: "Tap the button below to get your location automatically",
     hintDesktop:
       "Tap the button below to use your current location — the fastest and most accurate way",
@@ -259,6 +281,22 @@ export const REPORTER_TEXT_EN: ReporterText = {
     photosTooMany: "You can attach at most {max} photos ({remaining} more allowed)",
     compressFailed: "Something went wrong while compressing the photo. Please try again.",
     heading: "5. Your contact details and photos",
+    onBehalfHeading: "5. Victim details, your contact, and photos",
+    onBehalfHint:
+      "Give the victim's details and your contact information so the rescue team can reach both",
+    victimSectionTitle: "Person who needs help",
+    victimNameLabel: "Victim's name",
+    victimNamePlaceholder: "e.g. Somsri Jaidee",
+    relationshipLabel: "Your relationship to the victim",
+    relationshipPlaceholder: "e.g. Mother, Father, Neighbor, Relative",
+    victimPhoneLabel: "Victim's phone number",
+    victimPhoneHint: "If known and reachable (optional)",
+    victimPhonePlaceholder: "e.g. 0891234567 (leave blank if unavailable)",
+    reporterSectionTitle: "Your contact details (reporter)",
+    thirdPartyConsent:
+      "I confirm the victim's information is accurate and submitted to provide emergency help under personal data protection rules (PDPA)",
+    slowTitleOnBehalf:
+      "The connection is slower than usual and your request is still being sent — if it is urgent, call an emergency hotline now",
     hint: "Give your name and phone number so the rescue team can call you back after accepting the case",
     privacyTitle: "Your privacy:",
     privacyBody:

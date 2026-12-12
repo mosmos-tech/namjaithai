@@ -18,6 +18,7 @@ import {
   type SosDraft,
   type Step3ValidationErrors,
 } from "../draft-storage";
+import { loadStaticAdminAreas, type StaticAdminAreasIndex } from "../admin-areas-static";
 import { isIosDevice, startGpsRefine, type GpsFix } from "../gps-refine";
 import { SosStepActions } from "./SosStepActions";
 import { useI18n } from "../../../lib/i18n/I18nProvider";
@@ -58,6 +59,7 @@ function subscribeConnection(onChange: () => void) {
 
 export interface Step3LocationProps {
   draft: SosDraft;
+  isOnBehalf?: boolean;
   errors: Step3ValidationErrors;
   onGpsPosition: (coords: {
     latitude: number;
@@ -83,6 +85,7 @@ export interface Step3LocationProps {
  */
 export function Step3Location({
   draft,
+  isOnBehalf = false,
   errors,
   onGpsPosition,
   onManualPin,
@@ -104,12 +107,47 @@ export function Step3Location({
   // กรอบตำบลที่ผู้แจ้งเลือกเอง ให้แผนที่เลื่อนไปที่นั่น (TF-65)
   const [focusBounds, setFocusBounds] = useState<AreaBounds | undefined>();
 
-  const [provinces, setProvinces] = useState<AdminArea[]>([]);
-  const [districts, setDistricts] = useState<AdminArea[]>([]);
-  const [subdistricts, setSubdistricts] = useState<AdminArea[]>([]);
+  const [apiProvinces, setApiProvinces] = useState<AdminArea[]>([]);
+  const [apiDistricts, setApiDistricts] = useState<AdminArea[]>([]);
+  const [apiSubdistricts, setApiSubdistricts] = useState<AdminArea[]>([]);
+  const [staticAreas, setStaticAreas] = useState<StaticAdminAreasIndex | null>(null);
 
-  // โหลดรายชื่อจังหวัดเมื่อเปิดขั้นที่ 3
+  // TF-101C: โหลดไฟล์รายชื่อจังหวัด/อำเภอ/ตำบลแบบ lazy เฉพาะโหมดแจ้งแทน (ทำงานได้ทั้งออนไลน์และออฟไลน์)
   useEffect(() => {
+    if (!isOnBehalf) return;
+    let cancelled = false;
+    void loadStaticAdminAreas().then((index) => {
+      if (!cancelled && index) {
+        setStaticAreas(index);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOnBehalf]);
+
+  // TF-101C: เมื่ออยู่โหมดแจ้งแทนตอนออฟไลน์และเลือกตำบลไว้แล้ว ให้ตั้ง locationSource = ADMIN_AREA อัตโนมัติ
+  useEffect(() => {
+    if (
+      !isOnBehalf ||
+      online ||
+      !/^\d{6}$/.test(draft.subdistrictCode ?? "") ||
+      draft.locationSource === LocationSource.MANUAL_PIN ||
+      draft.locationSource === LocationSource.ADMIN_AREA
+    ) {
+      return;
+    }
+    onUpdateField({
+      locationSource: LocationSource.ADMIN_AREA,
+      lat: undefined,
+      lng: undefined,
+      accuracyM: undefined,
+    });
+  }, [isOnBehalf, online, draft.subdistrictCode, draft.locationSource, onUpdateField]);
+
+  // โหลดรายชื่อจังหวัดเมื่อเปิดขั้นที่ 3 (โหมดปกติ หรือกรณีไฟล์ static ยังโหลดไม่สำเร็จ)
+  useEffect(() => {
+    if (isOnBehalf && staticAreas) return;
     let cancelled = false;
     async function fetchProvinces() {
       try {
@@ -117,7 +155,7 @@ export function Step3Location({
         if (!res.ok) return;
         const data = (await res.json()) as AdminArea[];
         if (!cancelled && Array.isArray(data)) {
-          setProvinces(data);
+          setApiProvinces(data);
         }
       } catch {
         // กรณีออฟไลน์ ข้ามการโหลดรายชื่อจังหวัด
@@ -127,10 +165,11 @@ export function Step3Location({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isOnBehalf, staticAreas]);
 
   // โหลดรายชื่ออำเภอเมื่อเลือกหรือเติมจังหวัด
   useEffect(() => {
+    if (isOnBehalf && staticAreas) return;
     let cancelled = false;
     const code = draft.provinceCode;
     if (!code) return;
@@ -141,7 +180,7 @@ export function Step3Location({
         if (!res.ok) return;
         const data = (await res.json()) as AdminArea[];
         if (!cancelled && Array.isArray(data)) {
-          setDistricts(data);
+          setApiDistricts(data);
         }
       } catch {
         // กรณีออฟไลน์ ข้ามการโหลดรายชื่ออำเภอ
@@ -151,10 +190,11 @@ export function Step3Location({
     return () => {
       cancelled = true;
     };
-  }, [draft.provinceCode]);
+  }, [draft.provinceCode, isOnBehalf, staticAreas]);
 
   // โหลดรายชื่อตำบลเมื่อเลือกหรือเติมอำเภอ
   useEffect(() => {
+    if (isOnBehalf && staticAreas) return;
     let cancelled = false;
     const code = draft.districtCode;
     if (!code) return;
@@ -165,7 +205,7 @@ export function Step3Location({
         if (!res.ok) return;
         const data = (await res.json()) as AdminArea[];
         if (!cancelled && Array.isArray(data)) {
-          setSubdistricts(data);
+          setApiSubdistricts(data);
         }
       } catch {
         // กรณีออฟไลน์ ข้ามการโหลดรายชื่อตำบล
@@ -175,7 +215,21 @@ export function Step3Location({
     return () => {
       cancelled = true;
     };
-  }, [draft.districtCode]);
+  }, [draft.districtCode, isOnBehalf, staticAreas]);
+
+  const provinces = isOnBehalf && staticAreas ? staticAreas.provinces : apiProvinces;
+  const districts =
+    isOnBehalf && staticAreas
+      ? draft.provinceCode
+        ? (staticAreas.districtsByProvince.get(Number(draft.provinceCode)) ?? [])
+        : []
+      : apiDistricts;
+  const subdistricts =
+    isOnBehalf && staticAreas
+      ? draft.districtCode
+        ? (staticAreas.subdistrictsByDistrict.get(Number(draft.districtCode)) ?? [])
+        : []
+      : apiSubdistricts;
 
   // ดึงจังหวัด/อำเภอ/ตำบลอัตโนมัติจากพิกัดผ่าน API ของ TF-05
   const reverseGeocodeCoordinates = useCallback(
@@ -247,8 +301,10 @@ export function Step3Location({
   function handleMapPinChange(coords: { lat: number; lng: number }) {
     stopRefiningGps();
     setGpsError(null);
-    onManualPin(coords);
-    void reverseGeocodeCoordinates(coords.lat, coords.lng);
+    onManualPin(coords, LocationSource.MANUAL_PIN);
+    if (!isOnBehalf || !draft.subdistrictCode) {
+      void reverseGeocodeCoordinates(coords.lat, coords.lng);
+    }
   }
 
   // เมื่อผู้ใช้พิมพ์หรือวางลิงก์ Google Maps (เชื่อมกับการ์ด TF-10)
@@ -308,6 +364,9 @@ export function Step3Location({
       district: undefined,
       subdistrictCode: undefined,
       subdistrict: undefined,
+      ...(isOnBehalf
+        ? { lat: undefined, lng: undefined, accuracyM: undefined, locationSource: undefined }
+        : {}),
     });
   }
 
@@ -319,12 +378,50 @@ export function Step3Location({
       district: found?.nameTh ?? undefined,
       subdistrictCode: undefined,
       subdistrict: undefined,
+      ...(isOnBehalf
+        ? { lat: undefined, lng: undefined, accuracyM: undefined, locationSource: undefined }
+        : {}),
     });
   }
 
   function handleSelectSubdistrict(event: React.ChangeEvent<HTMLSelectElement>) {
     const code = event.target.value;
     const found = subdistricts.find((item) => String(item.code) === code);
+    if (isOnBehalf) {
+      if (!code) {
+        onUpdateField({
+          subdistrictCode: undefined,
+          subdistrict: undefined,
+          lat: undefined,
+          lng: undefined,
+          accuracyM: undefined,
+          locationSource: undefined,
+        });
+        return;
+      }
+      if (!online) {
+        onUpdateField({
+          subdistrictCode: code,
+          subdistrict: found?.nameTh ?? undefined,
+          locationSource: LocationSource.ADMIN_AREA,
+          lat: undefined,
+          lng: undefined,
+          accuracyM: undefined,
+        });
+        return;
+      }
+      onUpdateField({
+        subdistrictCode: code,
+        subdistrict: found?.nameTh ?? undefined,
+        lat: undefined,
+        lng: undefined,
+        accuracyM: undefined,
+        locationSource: undefined,
+      });
+      void focusMapOnSubdistrict(code);
+      return;
+    }
+
     onUpdateField({
       subdistrictCode: code || undefined,
       subdistrict: found?.nameTh ?? undefined,
@@ -400,6 +497,290 @@ export function Step3Location({
           ...activeSubdistricts,
         ]
       : activeSubdistricts;
+
+  if (isOnBehalf) {
+    return (
+      <>
+        <section aria-labelledby="location-heading" className="flex flex-col gap-5">
+          <div className="flex flex-col gap-2">
+            <h2
+              id="location-heading"
+              className="font-heading text-text-primary text-[30px] leading-[1.25] font-bold tracking-[-0.3px] lg:text-[22px] lg:leading-[1.3] lg:font-semibold lg:tracking-[-0.11px]"
+            >
+              {t.step3.onBehalfHeading}
+            </h2>
+            <p className="text-text-secondary text-lg leading-[1.65]">
+              {online ? t.step3.onBehalfHintOnline : t.step3.onBehalfHintOffline}
+            </p>
+            <p
+              data-testid="on-behalf-no-gps-notice"
+              className="border-primary-500/30 bg-bg-subtle text-text-primary rounded-[12px] border px-4 py-3 text-base font-medium"
+            >
+              {t.step3.onBehalfNoGpsNotice}
+            </p>
+          </div>
+
+          {/* 1. บังคับเลือกจังหวัด / อำเภอ / ตำบลของผู้ประสบภัย */}
+          <div className="flex flex-col gap-4">
+            <div>
+              <h3 className="font-heading text-text-primary text-lg font-bold">
+                {t.step3.onBehalfAreaHeading} <span className="text-red-600">*</span>
+              </h3>
+              <p className="text-text-secondary text-sm">{t.step3.onBehalfAreaHint}</p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="sos-province"
+                  className="text-text-primary text-base leading-[1.4] font-medium"
+                >
+                  {t.step3.province} <span className="text-red-600">*</span>
+                </label>
+                <div className="border-border-default bg-bg-page focus-within:border-primary-600 focus-within:bg-bg-surface relative flex min-h-[56px] w-full items-center rounded-[12px] border">
+                  <select
+                    id="sos-province"
+                    value={draft.provinceCode ?? ""}
+                    onChange={handleSelectProvince}
+                    className="text-text-primary min-h-[56px] w-full appearance-none bg-transparent py-3 pr-11 pl-4 text-base leading-[1.5] outline-none"
+                  >
+                    <option value="">{t.step3.provinceSelect}</option>
+                    {provinceOptions.map((item) => (
+                      <option key={item.code} value={String(item.code)}>
+                        {locale === "en" && item.nameEn ? item.nameEn : item.nameTh}
+                      </option>
+                    ))}
+                  </select>
+                  <img
+                    src="/brand/icon-chevron-right.svg"
+                    alt=""
+                    width={22}
+                    height={22}
+                    className="pointer-events-none absolute right-4 size-[22px] rotate-90"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="sos-district"
+                  className="text-text-primary text-base leading-[1.4] font-medium"
+                >
+                  {t.step3.district} <span className="text-red-600">*</span>
+                </label>
+                <div className="border-border-default bg-bg-page focus-within:border-primary-600 focus-within:bg-bg-surface relative flex min-h-[56px] w-full items-center rounded-[12px] border">
+                  <select
+                    id="sos-district"
+                    value={draft.districtCode ?? ""}
+                    onChange={handleSelectDistrict}
+                    disabled={!draft.provinceCode && districtOptions.length === 0}
+                    className="text-text-primary min-h-[56px] w-full appearance-none bg-transparent py-3 pr-11 pl-4 text-base leading-[1.5] outline-none disabled:opacity-60"
+                  >
+                    <option value="">{t.step3.districtSelect}</option>
+                    {districtOptions.map((item) => (
+                      <option key={item.code} value={String(item.code)}>
+                        {locale === "en" && item.nameEn ? item.nameEn : item.nameTh}
+                      </option>
+                    ))}
+                  </select>
+                  <img
+                    src="/brand/icon-chevron-right.svg"
+                    alt=""
+                    width={22}
+                    height={22}
+                    className="pointer-events-none absolute right-4 size-[22px] rotate-90"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="sos-subdistrict"
+                  className="text-text-primary text-base leading-[1.4] font-medium"
+                >
+                  {t.step3.subdistrict} <span className="text-red-600">*</span>
+                </label>
+                <div className="border-border-default bg-bg-page focus-within:border-primary-600 focus-within:bg-bg-surface relative flex min-h-[56px] w-full items-center rounded-[12px] border">
+                  <select
+                    id="sos-subdistrict"
+                    value={draft.subdistrictCode ?? ""}
+                    onChange={handleSelectSubdistrict}
+                    disabled={!draft.districtCode && subdistrictOptions.length === 0}
+                    className="text-text-primary min-h-[56px] w-full appearance-none bg-transparent py-3 pr-11 pl-4 text-base leading-[1.5] outline-none disabled:opacity-60"
+                  >
+                    <option value="">{t.step3.subdistrictSelect}</option>
+                    {subdistrictOptions.map((item) => (
+                      <option key={item.code} value={String(item.code)}>
+                        {locale === "en" && item.nameEn ? item.nameEn : item.nameTh}
+                      </option>
+                    ))}
+                  </select>
+                  <img
+                    src="/brand/icon-chevron-right.svg"
+                    alt=""
+                    width={22}
+                    height={22}
+                    className="pointer-events-none absolute right-4 size-[22px] rotate-90"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {errors.subdistrict && (
+              <p role="alert" data-testid="error-step3-subdistrict" className="text-base font-medium text-red-600">
+                {errors.subdistrict}
+              </p>
+            )}
+          </div>
+
+          {/* 2. ออนไลน์: แผนที่ปักหมุดเอง (MANUAL_PIN) · ออฟไลน์: ใช้จุดกลางตำบล (ADMIN_AREA) */}
+          {online ? (
+            <div className="flex flex-col gap-3">
+              <div>
+                <h3 className="font-heading text-text-primary text-lg font-bold">
+                  {t.step3.onBehalfMapHeading} <span className="text-red-600">*</span>
+                </h3>
+                <p className="text-text-secondary text-sm">{t.step3.onBehalfMapHint}</p>
+              </div>
+
+              {errors.location && (
+                <p role="alert" data-testid="error-step3-location" className="text-base font-medium text-red-600">
+                  {errors.location}
+                </p>
+              )}
+
+              {statusBanner && (
+                <div
+                  role="status"
+                  data-testid="gps-status-banner"
+                  data-tone={statusBanner.tone}
+                  className="flex w-full items-center gap-3 rounded-[12px] bg-green-50 px-4 py-[14px] text-green-700"
+                >
+                  <img
+                    src="/brand/icon-check-green.svg"
+                    alt=""
+                    width={18}
+                    height={18}
+                    className="size-[18px] shrink-0"
+                  />
+                  <p className="text-base leading-[1.55] font-semibold">
+                    <span className="lg:hidden">{statusBanner.mobileText}</span>
+                    <span className="hidden lg:inline">{statusBanner.desktopText}</span>
+                  </p>
+                </div>
+              )}
+
+              <div className="w-full">
+                <LazyStep3LocationMap
+                  pin={mapPin}
+                  focusBounds={focusBounds}
+                  onPinChange={handleMapPinChange}
+                />
+              </div>
+            </div>
+          ) : (
+            <div
+              role="status"
+              data-testid="on-behalf-offline-admin-area-notice"
+              className="rounded-[12px] border border-amber-500/40 bg-amber-50 p-4 text-base font-medium text-amber-950"
+            >
+              {t.step3.onBehalfAdminAreaNotice}
+            </div>
+          )}
+
+          {/* 3. บ้านเลขที่และจุดสังเกต */}
+          <div className="flex flex-col gap-2.5">
+            <label
+              htmlFor="sos-address-line"
+              className="text-text-primary text-base leading-[1.4] font-medium"
+            >
+              {t.step3.addressLine}
+            </label>
+            <div className="border-border-default bg-bg-page focus-within:border-primary-600 focus-within:bg-bg-surface flex min-h-[56px] w-full items-center gap-3 rounded-[12px] border px-4 py-3">
+              <img
+                src="/brand/icon-home.svg"
+                alt=""
+                width={22}
+                height={22}
+                className="size-[22px] shrink-0"
+              />
+              <input
+                id="sos-address-line"
+                type="text"
+                value={draft.addressLine ?? ""}
+                onChange={(event) => onUpdateField({ addressLine: event.target.value })}
+                placeholder={t.step3.addressLinePlaceholder}
+                className="text-text-primary placeholder:text-text-secondary min-w-0 flex-1 bg-transparent text-base leading-[1.5] outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <label
+              htmlFor="sos-landmark"
+              className="text-text-primary text-base leading-[1.4] font-medium"
+            >
+              <span className="lg:hidden">{t.step3.landmarkMobile}</span>
+              <span className="hidden lg:inline">{t.step3.landmarkDesktop}</span>{" "}
+              <span className="text-red-600">*</span>
+            </label>
+            <div
+              className={`flex min-h-[110px] w-full items-start gap-3 rounded-[12px] px-4 py-3 transition-shadow lg:min-h-[60px] lg:items-center ${
+                errors.landmark
+                  ? "border-2 border-red-600 bg-red-50/40"
+                  : "border-primary-600 bg-bg-surface border-2 shadow-[0px_0px_0px_5px_rgba(31,112,209,0.18)]"
+              }`}
+            >
+              <img
+                src="/brand/icon-map-pin-blue.svg"
+                alt=""
+                width={22}
+                height={22}
+                className="mt-1 size-[22px] shrink-0 lg:mt-0"
+              />
+              <textarea
+                id="sos-landmark"
+                rows={2}
+                value={draft.landmark}
+                onChange={(event) => onUpdateField({ landmark: event.target.value })}
+                placeholder={t.step3.landmarkPlaceholder}
+                className="text-text-primary placeholder:text-text-secondary min-w-0 flex-1 resize-none bg-transparent text-base leading-[1.5] outline-none"
+              />
+            </div>
+            {errors.landmark ? (
+              <p role="alert" className="text-base font-medium text-red-600">
+                {errors.landmark}
+              </p>
+            ) : (
+              <p className="text-text-secondary text-sm leading-[1.55]">{t.step3.landmarkHint}</p>
+            )}
+          </div>
+        </section>
+
+        {errors.missingSummary && errors.missingSummary.length > 0 && (
+          <div
+            role="alert"
+            data-testid="step3-missing-alert"
+            className="rounded-[12px] border border-red-600/30 bg-red-50 p-4 text-base text-red-600"
+          >
+            <p className="font-heading font-bold">{t.step3.cannotContinue}</p>
+            <ul className="mt-1 list-disc pl-5 font-medium">
+              {errors.missingSummary.map((item) => (
+                <li key={item}>{format(t.step3.pleaseProvide, { item })}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <SosStepActions
+          onPrev={onPrev}
+          onNext={onNext}
+          mobileLabel={t.common.next}
+          desktopLabel={t.step3.nextDesktop}
+        />
+      </>
+    );
+  }
 
   return (
     <>

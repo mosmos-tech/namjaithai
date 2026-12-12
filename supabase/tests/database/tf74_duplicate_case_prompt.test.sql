@@ -53,7 +53,7 @@ select is(
 );
 select is(
   pg_temp.dup_detail('tf74-ask-near', pg_temp.sos_payload(15.90, '0897400002', '{}')),
-  '{"matchReason":"NEARBY_50M"}'::jsonb,
+  '{"matchReason":"NEARBY"}'::jsonb,
   'คนละเบอร์ใกล้ 50 ม.: ได้แค่ว่าอยู่ใกล้ ไม่มีรหัส/ข้อมูลเคสเดิม'
 );
 
