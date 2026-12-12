@@ -25,6 +25,7 @@ import {
   applyIncidentTypeToDraft,
   applyLocatedAreaToDraft,
   applyManualPinToDraft,
+  applyReportModeToDraft,
   saveSosDraft,
   clearSosDraft,
   submitSosDraft,
@@ -37,6 +38,8 @@ import {
   getSosDraftSnapshot,
   getSosDraftServerSnapshot,
   type ManualLocationSource,
+  type ReportMode,
+  type SelfEvacuateAnswer,
   type SosDraft,
   type SosDraftPhoto,
   type SosStepNumber,
@@ -53,6 +56,8 @@ import { SosStepperCard } from "./SosStepperCard";
 import { SosTopBar } from "./SosTopBar";
 import { DangerCallBar } from "./DangerCallBar";
 import { useEnabledIncidentTypes } from "../enabled-incidents";
+import { useReportOnBehalfFlag } from "../report-on-behalf-flag";
+import { loadStaticAdminAreas } from "../admin-areas-static";
 import { useHydrated } from "../../../lib/use-hydrated";
 import { HydrationPending } from "../../../components/public/HydrationPending";
 import { Step1Incident } from "./Step1Incident";
@@ -84,6 +89,8 @@ export function SosWizard() {
     getSosDraftServerSnapshot,
   );
   const enabledIncidents = useEnabledIncidentTypes();
+  const reportOnBehalfFlag = useReportOnBehalfFlag();
+  const isOnBehalf = reportOnBehalfFlag.enabled && draft.reportMode === "ON_BEHALF";
   // TF-68: ก่อน hydrate เสร็จ ปุ่มในฟอร์มกดแล้วการกดหายเงียบ จึงยังไม่แสดงฟอร์ม (แถบบนที่มีปุ่มโทร 1669 แสดงตลอด)
   const hydrated = useHydrated();
   const { t, locale } = useI18n();
@@ -202,6 +209,32 @@ export function SosWizard() {
     };
   }, []);
 
+  // TF-101C: แปลงร่างเก่าที่มี atScene === false เป็น ON_BEHALF เมื่อสวิตช์เปิด และล้างโหมดแจ้งแทนเมื่อสวิตช์ปิดจากเครือข่าย
+  useEffect(() => {
+    const current = getSosDraftSnapshot();
+    if (reportOnBehalfFlag.enabled) {
+      if (current.atScene === false && current.reportMode === undefined) {
+        saveSosDraft(applyReportModeToDraft(current, "ON_BEHALF"));
+      }
+    } else if (reportOnBehalfFlag.source === "network" && current.reportMode === "ON_BEHALF") {
+      saveSosDraft({
+        ...applyReportModeToDraft(current, "SELF"),
+        reportMode: undefined,
+        atScene: undefined,
+        victimName: "",
+        victimRelationship: "",
+        victimPhone: "",
+        currentStep: 1,
+      });
+    }
+  }, [reportOnBehalfFlag.enabled, reportOnBehalfFlag.source, draft.atScene, draft.reportMode]);
+
+  // TF-101C: โหลดไฟล์รายชื่อตำบลแบบ lazy เฉพาะเมื่อเลือกโหมดแจ้งแทน (ไม่โหลดตอนเปิดหน้าแรกหรือแจ้งให้ตัวเอง)
+  useEffect(() => {
+    if (!isOnBehalf) return;
+    void loadStaticAdminAreas();
+  }, [isOnBehalf]);
+
   function updateDraft(updater: (prev: SosDraft) => SosDraft): SosDraft {
     const latest = getSosDraftSnapshot();
     const next = updater(latest);
@@ -221,37 +254,81 @@ export function SosWizard() {
       return patch.atScene === undefined ? withType : { ...withType, atScene: patch.atScene };
     });
     if (step1Attempted) {
-      setStep1Errors(validateStep1Draft(next, knownEnabledTypes, t.sos).errors);
+      setStep1Errors(
+        validateStep1Draft(next, knownEnabledTypes, t.sos, {
+          onBehalfEnabled: reportOnBehalfFlag.enabled,
+        }).errors,
+      );
+    }
+  }
+
+  function handleSelectReportMode(mode: ReportMode) {
+    setSubmitSuccessMessage(null);
+    setSubmitError(null);
+    const next = updateDraft((prev) => applyReportModeToDraft(prev, mode));
+    if (step1Attempted) {
+      setStep1Errors(
+        validateStep1Draft(next, knownEnabledTypes, t.sos, {
+          onBehalfEnabled: reportOnBehalfFlag.enabled,
+        }).errors,
+      );
     }
   }
 
   function handleStep1Next() {
     setStep1Attempted(true);
-    const check = validateStep1Draft(draft, knownEnabledTypes, t.sos);
+    const check = validateStep1Draft(draft, knownEnabledTypes, t.sos, {
+      onBehalfEnabled: reportOnBehalfFlag.enabled,
+    });
     setStep1Errors(check.errors);
 
     if (!check.valid) {
       return;
     }
 
+    if (reportOnBehalfFlag.enabled) {
+      const chosenMode: ReportMode =
+        draft.reportMode ?? (draft.atScene === false ? "ON_BEHALF" : "SELF");
+      updateDraft((prev) => ({
+        ...applyReportModeToDraft(prev, chosenMode),
+        currentStep: 2,
+      }));
+      return;
+    }
+
     updateDraft((prev) => ({
       ...prev,
       atScene: true,
+      reportMode: "SELF",
       currentStep: 2,
     }));
   }
 
   // ── ขั้นที่ 2: รายละเอียดเหตุ ───────────────────────────────────────────────
-  function handleChangeDanger(patch: Partial<Pick<SosDraft, "dangerSigns" | "canSelfEvacuate">>) {
+  function handleChangeDanger(
+    patch: Partial<Pick<SosDraft, "dangerSigns" | "dangerSignsUnknown" | "canSelfEvacuate">>,
+  ) {
     setSubmitSuccessMessage(null);
     setSubmitError(null);
     const next = updateDraft((prev) => {
       const merged: SosDraft = { ...prev, ...patch };
-      if (
-        typeof patch.canSelfEvacuate === "boolean" &&
-        (merged.incidentType ?? IncidentType.FLOOD) === IncidentType.FLOOD
-      ) {
-        merged.details = { ...merged.details, canSelfEvacuate: patch.canSelfEvacuate };
+      if (patch.dangerSigns !== undefined && patch.dangerSignsUnknown === undefined) {
+        merged.dangerSignsUnknown = undefined;
+      }
+      if (patch.dangerSignsUnknown === true) {
+        merged.dangerSigns = [];
+      }
+      if (patch.canSelfEvacuate !== undefined) {
+        if (
+          typeof patch.canSelfEvacuate === "boolean" &&
+          (merged.incidentType ?? IncidentType.FLOOD) === IncidentType.FLOOD
+        ) {
+          merged.details = { ...merged.details, canSelfEvacuate: patch.canSelfEvacuate };
+        } else if (patch.canSelfEvacuate === "UNKNOWN" && merged.details) {
+          const restDetails = { ...merged.details };
+          delete restDetails.canSelfEvacuate;
+          merged.details = restDetails;
+        }
       }
       return merged;
     });
@@ -427,6 +504,24 @@ export function SosWizard() {
     }
   }
 
+  function handleChangeVictimField(
+    field: "victimName" | "victimRelationship" | "victimPhone",
+    value: string,
+  ) {
+    setSubmitError(null);
+    setSubmitSuccessMessage(null);
+    setDuplicatePrompt(null);
+
+    const next = updateDraft((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+
+    if (step5Attempted) {
+      setStep5Errors(validateStep5Draft(next, t.sos).errors);
+    }
+  }
+
   function handleAddPhoto(photo: SosDraftPhoto) {
     setSubmitError(null);
     setSubmitSuccessMessage(null);
@@ -513,6 +608,8 @@ export function SosWizard() {
           return;
         }
         if (result.step === 3) {
+          setStep3Attempted(true);
+          setStep3Errors(result.step3Errors);
           setSubmitError(result.error);
           return;
         }
@@ -615,7 +712,9 @@ export function SosWizard() {
   function handleGoToStep(targetStep: SosStepNumber) {
     // ตรวจความครบถ้วนของขั้นก่อนหน้าเมื่อผู้ใช้กดข้ามไปขั้นถัดไป
     if (targetStep > 1) {
-      const check1 = validateStep1Draft(draft, knownEnabledTypes, t.sos);
+      const check1 = validateStep1Draft(draft, knownEnabledTypes, t.sos, {
+        onBehalfEnabled: reportOnBehalfFlag.enabled,
+      });
       if (!check1.valid) {
         setStep1Attempted(true);
         setStep1Errors(check1.errors);
@@ -661,10 +760,20 @@ export function SosWizard() {
       }
     }
 
-    updateDraft((prev) => ({
-      ...prev,
-      currentStep: targetStep,
-    }));
+    updateDraft((prev) => {
+      if (prev.currentStep === 1 && targetStep > 1 && reportOnBehalfFlag.enabled) {
+        const chosenMode: ReportMode =
+          prev.reportMode ?? (prev.atScene === false ? "ON_BEHALF" : "SELF");
+        return {
+          ...applyReportModeToDraft(prev, chosenMode),
+          currentStep: targetStep,
+        };
+      }
+      return {
+        ...prev,
+        currentStep: targetStep,
+      };
+    });
   }
 
   const goToPrevStep =
@@ -741,10 +850,13 @@ export function SosWizard() {
             <Step1Incident
               incidentType={draft.incidentType}
               atScene={draft.atScene}
+              reportOnBehalfEnabled={reportOnBehalfFlag.enabled}
+              reportMode={draft.reportMode}
               enabledIncidents={gridIncidents}
               errors={step1Errors}
               onSelectIncidentType={(incidentType) => handleChangeStep1({ incidentType })}
               onSelectAtScene={(atScene) => handleChangeStep1({ atScene })}
+              onSelectReportMode={handleSelectReportMode}
               onNext={handleStep1Next}
             />
           )}
@@ -752,8 +864,10 @@ export function SosWizard() {
           {hydrated && draft.currentStep === 2 && (
             <Step2Details
               incidentType={draft.incidentType ?? IncidentType.FLOOD}
+              isOnBehalf={isOnBehalf}
               details={draft.details}
               dangerSigns={draft.dangerSigns}
+              dangerSignsUnknown={draft.dangerSignsUnknown}
               waterLevel={draft.waterLevel}
               canSelfEvacuate={draft.canSelfEvacuate}
               adults={draft.adults}
@@ -763,8 +877,15 @@ export function SosWizard() {
               pets={draft.pets}
               hasInjured={draft.hasInjured}
               errors={step2Errors}
-              onChangeDangerSigns={(dangerSigns) => handleChangeDanger({ dangerSigns })}
-              onSelectCanSelfEvacuate={(canSelfEvacuate) => handleChangeDanger({ canSelfEvacuate })}
+              onChangeDangerSigns={(dangerSigns) =>
+                handleChangeDanger({ dangerSigns, dangerSignsUnknown: undefined })
+              }
+              onSelectDangerSignsUnknown={() =>
+                handleChangeDanger({ dangerSigns: [], dangerSignsUnknown: true })
+              }
+              onSelectCanSelfEvacuate={(canSelfEvacuate: SelfEvacuateAnswer) =>
+                handleChangeDanger({ canSelfEvacuate })
+              }
               onChangeDetail={handleChangeDetail}
               onChangeCount={handleChangePeopleCount}
               onToggleInjured={(hasInjured) => updateDraft((prev) => ({ ...prev, hasInjured }))}
@@ -776,6 +897,7 @@ export function SosWizard() {
           {hydrated && draft.currentStep === 3 && (
             <Step3Location
               draft={draft}
+              isOnBehalf={isOnBehalf}
               errors={step3Errors}
               onGpsPosition={handleGpsPosition}
               onManualPin={handleManualPin}
@@ -820,6 +942,11 @@ export function SosWizard() {
               );
               return (
                 <Step5Contact
+                  isOnBehalf={isOnBehalf}
+                  victimName={draft.victimName ?? ""}
+                  victimRelationship={draft.victimRelationship ?? ""}
+                  victimPhone={draft.victimPhone ?? ""}
+                  thirdPartyConsent={draft.thirdPartyConsent ?? false}
                   name={draft.name}
                   phone={draft.phone}
                   lineId={draft.lineId}
@@ -850,6 +977,7 @@ export function SosWizard() {
                     )
                   }
                   onChangeField={handleChangeContactField}
+                  onChangeVictimField={handleChangeVictimField}
                   onAddPhoto={handleAddPhoto}
                   onRemovePhoto={handleRemovePhoto}
                   onPrev={() => handleGoToStep(4)}
