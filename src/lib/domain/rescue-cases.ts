@@ -1,5 +1,6 @@
 import type { CaseStatus } from "./case-status";
 import { GPS_MAX_ACCEPTABLE_ACCURACY_M, LocationSource } from "./geo";
+import type { IncidentDefinition, IncidentQuestion } from "./incidents";
 
 // ── รายการเคสสำหรับกู้ภัย (TF-23) — กติกาเดียวกับ list_rescue_cases() ในฐานข้อมูล ──
 
@@ -72,21 +73,158 @@ export type LocationAccuracyWarning = {
 };
 
 export const SMS_LOCATION_LABEL = "พิกัดจาก SMS";
+export const ADMIN_AREA_LOCATION_LABEL = "พิกัดจุดกลางตำบล · อาจคลาดเคลื่อน";
+export const ON_BEHALF_MANUAL_PIN_LABEL = "แจ้งแทน · ปักหมุดเอง อาจคลาดเคลื่อน";
+export const ON_BEHALF_ADMIN_AREA_LABEL = "แจ้งแทน · จุดกลางตำบล อาจคลาดเคลื่อน";
+export const UNKNOWN_PROXY_ANSWER_LABEL = "ไม่ทราบ (ผู้แจ้งแทนตอบ)";
+export const NO_VICTIM_PHONE_LABEL = "ไม่มีเบอร์ ติดต่อผ่านผู้แจ้ง";
+
+/**
+ * ป้ายเตือนเคสแจ้งแทน (TF-101D)
+ * แสดงบนการ์ดรายการเคส, หมุด/แผ่นแผนที่, รายละเอียดเคส, งานของฉัน และเคสแอดมิน
+ */
+export function onBehalfLocationBadge(
+  reportedOnBehalf: boolean | null | undefined,
+  locationSource: string | null | undefined,
+): string | null {
+  if (!reportedOnBehalf) return null;
+  return locationSource === LocationSource.ADMIN_AREA
+    ? ON_BEHALF_ADMIN_AREA_LABEL
+    : ON_BEHALF_MANUAL_PIN_LABEL;
+}
 
 /**
  * ป้ายเตือนพิกัดไม่แม่น (TF-23 ใช้ข้อมูลจาก TF-65)
  * พิกัดจาก GPS ดูจากค่าความคลาดเคลื่อน — ปักเอง/วางลิงก์ไม่มีค่าความคลาดเคลื่อน
  * พิกัดจาก SMS (TF-36) ขึ้นป้ายเสมอ เพราะอาจพิมพ์เองและไม่รู้ว่าแม่นแค่ไหน
+ * พิกัดจุดกลางตำบล (ADMIN_AREA) ขึ้นป้ายเสมอหากไม่ได้แสดงผ่านป้ายแจ้งแทนแล้ว
  */
 export function locationAccuracyWarning(
   source: string | null | undefined,
   accuracyM: number | null | undefined,
 ): LocationAccuracyWarning | null {
   if (source === LocationSource.SMS) return { level: "warn", text: SMS_LOCATION_LABEL };
+  if (source === LocationSource.ADMIN_AREA) {
+    return { level: "warn", text: ADMIN_AREA_LOCATION_LABEL };
+  }
   if (source !== LocationSource.GPS || typeof accuracyM !== "number") return null;
   if (accuracyM <= RESCUE_ACCURACY_WARN_M) return null;
   const text = `พิกัดคลาดได้ ~${formatKm(accuracyM)} กม.`;
   return accuracyM > GPS_MAX_ACCEPTABLE_ACCURACY_M
     ? { level: "danger", text: `${text} · โทรยืนยันตำแหน่งก่อนออก` }
     : { level: "warn", text };
+}
+
+/** แปลงค่า details.canSelfEvacuate สำหรับแสดงฝั่งกู้ภัย/แอดมิน/ส่งออก (TF-101B/TF-101D) */
+export function formatCanSelfEvacuate(value: unknown): string | null {
+  if (value === "UNKNOWN") return UNKNOWN_PROXY_ANSWER_LABEL;
+  if (value === true) return "ได้";
+  if (value === false) return "ไม่ได้";
+  return null;
+}
+
+/** แปลงคำตอบคำถามเฉพาะประเภทเหตุ — กันค่า "UNKNOWN" ถูกตีความแบบ boolean เป็น "ใช่" โดยไม่ทับตัวเลือก UNKNOWN ที่มีอยู่ใน choice */
+export function formatQuestionAnswer(question: IncidentQuestion, value: unknown): string {
+  if (question.kind === "choice") {
+    if (Array.isArray(value)) {
+      return value
+        .map((item) => question.options.find((option) => option.value === item)?.label.th ?? String(item))
+        .join(", ");
+    }
+    const matched = question.options.find((option) => option.value === value);
+    if (matched) return matched.label.th;
+    if (value === "UNKNOWN") return UNKNOWN_PROXY_ANSWER_LABEL;
+    return String(value);
+  }
+  if (value === "UNKNOWN") return UNKNOWN_PROXY_ANSWER_LABEL;
+  if (question.kind === "boolean") {
+    return value === true ? "ใช่" : "ไม่ใช่";
+  }
+  return String(value);
+}
+
+/** แปลงสัญญาณอันตรายจาก case_sensitive_details รวมกรณีผู้แจ้งแทนตอบไม่ทราบ (TF-101B/TF-101D) */
+export function formatDangerSigns(
+  sensitive: Record<string, unknown> | null | undefined,
+  incident: IncidentDefinition | undefined,
+): { signs: string[]; unknown: boolean; unknownLabel: string | null } {
+  const signs =
+    sensitive && Array.isArray(sensitive.dangerSigns)
+      ? sensitive.dangerSigns.flatMap((code: unknown) => {
+          const sign = incident?.dangerSigns.find((candidate) => candidate.key === code);
+          return sign ? [sign.label.th] : [];
+        })
+      : [];
+  const unknown = sensitive?.dangerSignsUnknown === true;
+  return {
+    signs,
+    unknown,
+    unknownLabel: unknown ? UNKNOWN_PROXY_ANSWER_LABEL : null,
+  };
+}
+
+export type RevealedContactInput = {
+  name: string | null;
+  phone: string | null;
+  lineId: string | null;
+  address: string | null;
+  role?: "REPORTER" | "VICTIM" | string | null;
+  relationship?: string | null;
+};
+
+export type FormattedContactItem = {
+  role: "VICTIM" | "REPORTER";
+  heading: string | null;
+  name: string | null;
+  phone: string | null;
+  noPhoneNotice: string | null;
+  lineId: string | null;
+  address: string | null;
+  relationship: string | null;
+};
+
+/**
+ * จัดลำดับและป้ายข้อมูลติดต่อสำหรับกู้ภัยและแอดมิน (TF-101D)
+ * - เคสแจ้งแทน (มี VICTIM หรือมากกว่า 1 รายการ): แสดงผู้ประสบภัยก่อนเสมอ แล้วตามด้วยผู้แจ้งแทน
+ * - หากผู้ประสบภัยไม่มีเบอร์โทร: แสดง "ไม่มีเบอร์ ติดต่อผ่านผู้แจ้ง"
+ * - เคสปกติ (มีผู้แจ้งคนเดียว): คืน 1 รายการโดยไม่ใส่ heading ซ้ำซ้อน
+ */
+export function formatRevealedContacts(
+  contacts: readonly RevealedContactInput[],
+  reportedOnBehalf?: boolean,
+): FormattedContactItem[] {
+  const hasVictim = contacts.some((c) => c.role === "VICTIM");
+  const isOnBehalf = Boolean(reportedOnBehalf || hasVictim);
+
+  const ordered = isOnBehalf
+    ? [...contacts].sort((a, b) => {
+        const aVictim = a.role === "VICTIM" ? 0 : 1;
+        const bVictim = b.role === "VICTIM" ? 0 : 1;
+        return aVictim - bVictim;
+      })
+    : [...contacts];
+
+  return ordered.map((c) => {
+    const role: "VICTIM" | "REPORTER" = c.role === "VICTIM" ? "VICTIM" : "REPORTER";
+    const relationship = c.relationship?.trim() || null;
+    const phone = c.phone?.trim() || null;
+    const heading = !isOnBehalf
+      ? null
+      : role === "VICTIM"
+        ? relationship
+          ? `ผู้ประสบภัย (${relationship})`
+          : "ผู้ประสบภัย"
+        : "ผู้แจ้งแทน";
+    const noPhoneNotice = role === "VICTIM" && !phone ? NO_VICTIM_PHONE_LABEL : null;
+    return {
+      role,
+      heading,
+      name: c.name?.trim() || null,
+      phone,
+      noPhoneNotice,
+      lineId: c.lineId?.trim() || null,
+      address: c.address?.trim() || null,
+      relationship,
+    };
+  });
 }

@@ -404,6 +404,8 @@ export const REPORTER_TEXT_EN: ReporterText = {
     lastUpdated: "Last updated {ago} ({time})",
     timeline: "View full timeline",
     reportedAt: "Reported {time}",
+    onBehalfBanner: "You reported this case on behalf of someone else",
+    onBehalfBannerWithRelation: "You reported this case on behalf of someone else ({relationship})",
     area: "Area: {area}",
     emergencyBefore: "In a serious emergency, call",
     emergencyOr: "or",

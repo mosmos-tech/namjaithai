@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { LocationAccuracyBadge } from "./LocationAccuracyBadge";
+import { OnBehalfBadge } from "./OnBehalfBadge";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   capabilityListText,
@@ -392,7 +393,16 @@ function RescueCaseCard({ item, now }: { item: RescueCase; now: number }) {
         overrideReason={item.overrideReason}
       />
 
-      <LocationAccuracyBadge source={item.locationSource} accuracyM={item.accuracyM} />
+      <OnBehalfBadge
+        reportedOnBehalf={item.reportedOnBehalf}
+        locationSource={item.locationSource}
+      />
+
+      <LocationAccuracyBadge
+        source={item.locationSource}
+        accuracyM={item.accuracyM}
+        reportedOnBehalf={item.reportedOnBehalf}
+      />
 
       <div className="flex flex-wrap gap-2 text-sm">
         {item.requiredCapabilities.length > 0 && (

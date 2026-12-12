@@ -64,7 +64,9 @@ export async function loadUnitMonthlyStats(unitId: string): Promise<UnitMonthlyR
   const supabase = await createClient();
   const { data } = await supabase
     .from("unit_monthly_stats")
-    .select("month, incident_type, helped, lead_closed, referred, released, people_helped")
+    .select(
+      "month, incident_type, helped, proxy_confirmed, lead_closed, referred, released, people_helped",
+    )
     .eq("unit_id", unitId)
     .order("month")
     .returns<UnitMonthlyRow[]>();
@@ -88,7 +90,9 @@ export async function loadUnitDailyStats(unitId: string, month: string): Promise
   const supabase = await createClient();
   const { data } = await supabase
     .from("unit_daily_stats")
-    .select("day, incident_type, helped, lead_closed, referred, released, people_helped")
+    .select(
+      "day, incident_type, helped, proxy_confirmed, lead_closed, referred, released, people_helped",
+    )
     .eq("unit_id", unitId)
     .gte("day", first)
     .lte("day", last)

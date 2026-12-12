@@ -418,6 +418,8 @@ export const REPORTER_TEXT_TH = {
     lastUpdated: "อัปเดตล่าสุด {ago} ({time})",
     timeline: "ดูไทม์ไลน์ทั้งหมด",
     reportedAt: "แจ้งเมื่อ {time}",
+    onBehalfBanner: "คุณแจ้งแทนผู้ประสบภัย",
+    onBehalfBannerWithRelation: "คุณแจ้งแทนผู้ประสบภัย ({relationship})",
     area: "พื้นที่: {area}",
     emergencyBefore: "ฉุกเฉินมาก โทร",
     emergencyOr: "หรือ",

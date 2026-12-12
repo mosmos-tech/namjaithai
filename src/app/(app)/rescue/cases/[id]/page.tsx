@@ -15,11 +15,15 @@ import { CaseTransferPanel } from "@/features/rescue/components/CaseTransferPane
 import { getMyUnitCapabilities } from "@/features/rescue/server/my-unit-capabilities";
 import { CaseWait } from "@/features/rescue/components/CaseWait";
 import { LocationAccuracyBadge } from "@/features/rescue/components/LocationAccuracyBadge";
+import { OnBehalfBadge } from "@/features/rescue/components/OnBehalfBadge";
 import { StartRouteLink } from "@/features/rescue/components/StartRouteLink";
 import { caseNavigationUrl } from "@/features/rescue/start-route";
 import { createClient } from "@/lib/supabase/server";
 import {
   capabilityListText,
+  formatCanSelfEvacuate,
+  formatDangerSigns,
+  formatQuestionAnswer,
   INCIDENT_REGISTRY,
   needLabel,
   openCaseStatusLabel,
@@ -59,6 +63,7 @@ type CaseRow = {
   landmark: string;
   details: Record<string, unknown>;
   reporter_locale: "th" | "en";
+  reported_on_behalf: boolean;
   assigned_rescuer_id: string | null;
 };
 type Event = {
@@ -107,7 +112,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const { data: item } = await supabase
     .from("cases")
     .select(
-      "id, case_code, status, incident_type, urgency, triage_reasons, system_urgency, urgency_override_reason, version, created_at, lat, lng, accuracy_m, location_source, province, district, subdistrict, landmark, details, reporter_locale, assigned_rescuer_id",
+      "id, case_code, status, incident_type, urgency, triage_reasons, system_urgency, urgency_override_reason, version, created_at, lat, lng, accuracy_m, location_source, province, district, subdistrict, landmark, details, reporter_locale, reported_on_behalf, assigned_rescuer_id",
     )
     .eq("id", id)
     .maybeSingle<CaseRow>();
@@ -169,27 +174,21 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const assignmentOptions = await supabase.rpc("case_assignment_options", { p_case_id: id });
   const incident = INCIDENT_REGISTRY[item.incident_type];
   const sensitive = sensitiveResult.data?.details ?? null;
-  const answers =
+  const questionAnswers =
     incident?.questions.flatMap((q) => {
       const value = (q.sensitive ? sensitive : item.details)?.[q.key];
       if (value === undefined || value === null) return [];
-      const label =
-        q.kind === "boolean"
-          ? value
-            ? "ใช่"
-            : "ไม่ใช่"
-          : q.kind === "choice"
-            ? (q.options.find((option) => option.value === value)?.label.th ?? String(value))
-            : String(value);
-      return [{ label: q.label.th, value: label }];
+      return [{ label: q.label.th, value: formatQuestionAnswer(q, value) }];
     }) ?? [];
-  const dangerSigns =
-    sensitive && Array.isArray(sensitive.dangerSigns)
-      ? sensitive.dangerSigns.flatMap((code: unknown) => {
-          const sign = incident?.dangerSigns.find((candidate) => candidate.key === code);
-          return sign ? [sign.label.th] : [];
-        })
-      : [];
+  const hasSelfEvacuateQuestion = incident?.questions.some((q) => q.key === "canSelfEvacuate");
+  const selfEvacuateLabel = !hasSelfEvacuateQuestion
+    ? formatCanSelfEvacuate(item.details?.canSelfEvacuate)
+    : null;
+  const answers = [
+    ...questionAnswers,
+    ...(selfEvacuateLabel ? [{ label: "ออกจากที่เกิดเหตุเองได้ไหม", value: selfEvacuateLabel }] : []),
+  ];
+  const dangerInfo = formatDangerSigns(sensitive, incident);
   const photos = await Promise.all(
     (mediaResult.data ?? []).map(async (media: { id: string; storage_path: string }) => {
       const { data } = await supabase.storage
@@ -258,7 +257,15 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
             .filter(Boolean)
             .join(" · ")}
         </p>
-        <LocationAccuracyBadge source={item.location_source} accuracyM={item.accuracy_m} />
+        <OnBehalfBadge
+          reportedOnBehalf={item.reported_on_behalf}
+          locationSource={item.location_source}
+        />
+        <LocationAccuracyBadge
+          source={item.location_source}
+          accuracyM={item.accuracy_m}
+          reportedOnBehalf={item.reported_on_behalf}
+        />
         {/* TF-76: คนที่รับเคสตอน ACCEPTED กดครั้งเดียว = เริ่มเดินทาง + นำทาง แล้วแท็บนี้ไปงานของฉัน (เปิดโหมดปฏิบัติงาน) */}
         {item.status === CaseStatus.ACCEPTED && item.assigned_rescuer_id === user.id ? (
           <StartRouteLink
@@ -294,14 +301,19 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         ) : (
           <p>ไม่มีคำตอบเพิ่มเติม</p>
         )}
-        {dangerSigns.length > 0 && (
-          <div className="mt-3">
+        {(dangerInfo.signs.length > 0 || dangerInfo.unknown) && (
+          <div className="mt-3" data-testid="case-danger-signs">
             <p className="font-semibold">สัญญาณอันตราย</p>
-            <ul>
-              {dangerSigns.map((sign) => (
-                <li key={sign}>• {sign}</li>
-              ))}
-            </ul>
+            {dangerInfo.unknown && dangerInfo.unknownLabel && (
+              <p data-testid="danger-signs-unknown">{dangerInfo.unknownLabel}</p>
+            )}
+            {dangerInfo.signs.length > 0 && (
+              <ul>
+                {dangerInfo.signs.map((sign) => (
+                  <li key={sign}>• {sign}</li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
         {sensitive?.hasDisabled === true && <p className="mt-2">มีผู้พิการ</p>}
@@ -329,7 +341,9 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
           </ul>
         </section>
       )}
-      {permissions.contact && <CaseContact caseId={item.id} />}
+      {permissions.contact && (
+        <CaseContact caseId={item.id} reportedOnBehalf={item.reported_on_behalf} />
+      )}
       {permissions.override && (
         <section className="rounded-[14px] border p-4">
           <TriageOverrideForm
