@@ -33,6 +33,8 @@ const behalfBody = {
   name: "หลานแจ้งแทน",
   phone: "0812345678",
   onBehalf: { victimName: "ยายทองดี", relationship: "หลาน", victimPhone: "0812345679" },
+  // TF-101E: ความยินยอมบุคคลที่สามบังคับที่เซิร์ฟเวอร์
+  thirdPartyConsent: true,
 };
 
 const created: CreateSosCaseRpcRow = {

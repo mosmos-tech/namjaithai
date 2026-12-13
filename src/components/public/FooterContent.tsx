@@ -75,7 +75,7 @@ function FooterContentLocalized({
             <span className="mx-2 opacity-50 select-none">·</span>
             <Link
               prefetch={false}
-              href="/privacy"
+              href="/en/privacy"
               className="hover:text-primary-600 underline underline-offset-2"
             >
               {text.footerPrivacy}

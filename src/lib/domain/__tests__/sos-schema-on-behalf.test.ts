@@ -23,6 +23,8 @@ const base = {
 const onBehalf = {
   locationSource: "MANUAL_PIN",
   onBehalf: { victimName: " ยายทองดี ", relationship: " หลาน ", victimPhone: "+66 81 234 5679" },
+  // TF-101E: ความยินยอมบุคคลที่สามบังคับที่เซิร์ฟเวอร์
+  thirdPartyConsent: true,
 };
 const issuePaths = (input: unknown) => {
   const parsed = sosSchema.safeParse(input);

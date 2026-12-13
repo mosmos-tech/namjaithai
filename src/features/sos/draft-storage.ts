@@ -1816,6 +1816,8 @@ export async function submitSosDraft(
         : {}),
       consent: nextDraft.consent,
       healthConsent: nextDraft.healthConsent,
+      // TF-101E: ความยินยอมบุคคลที่สามส่งให้เซิร์ฟเวอร์ตรวจ (ฟอร์มบังคับติ๊กก่อนส่งอยู่แล้ว)
+      ...(isOnBehalf ? { thirdPartyConsent: nextDraft.thirdPartyConsent === true } : {}),
       // TF-63: ภาษาของฟอร์มที่ผู้แจ้งใช้ (กู้ภัยเห็นป้าย / ลิงก์ติดตามพาไปภาษานี้)
       reporterLocale: t.locale,
       ...(options.duplicateAction ? { duplicateAction: options.duplicateAction } : {}),

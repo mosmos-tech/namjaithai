@@ -41,7 +41,9 @@ returns jsonb language sql as $$
   ) || extra
 $$;
 create function pg_temp.behalf(victim_phone text) returns jsonb language sql as $$
-  select jsonb_build_object('locationSource', 'MANUAL_PIN', 'onBehalf', jsonb_strip_nulls(
+  -- TF-101E: ความยินยอมบุคคลที่สามบังคับที่เซิร์ฟเวอร์ (ยินยอมบุคคลที่สาม + ฉบับยินยอมแจ้งแทน)
+  select jsonb_build_object('consentVersion', '2026-12-14-ON-BEHALF', 'thirdPartyConsent', true,
+    'locationSource', 'MANUAL_PIN', 'onBehalf', jsonb_strip_nulls(
     jsonb_build_object('victimName', 'ยายทองดี', 'relationship', 'หลาน', 'victimPhone', victim_phone)))
 $$;
 -- matchReason ของ SOS49 (ไม่พบเคสซ้ำ = null และสร้างเคสไปแล้ว)
@@ -106,11 +108,13 @@ select throws_ok(
   '22023', null, 'แจ้งแทนต้องบอกว่าปักหมุดเองหรือเลือกตำบล');
 select throws_ok(
   $$select * from public.create_sos_case('tf101a-noname', pg_temp.payload(18.5745, 99.0087, '0810100001',
-      '{"locationSource":"MANUAL_PIN","onBehalf":{"relationship":"หลาน"}}'), 100)$$,
+      -- TF-101E: ความยินยอมบุคคลที่สามบังคับที่เซิร์ฟเวอร์
+      '{"consentVersion":"2026-12-14-ON-BEHALF","thirdPartyConsent":true,"locationSource":"MANUAL_PIN","onBehalf":{"relationship":"หลาน"}}'), 100)$$,
   '22023', null, 'ต้องมีชื่อผู้ประสบภัย');
 select throws_ok(
   $$select * from public.create_sos_case('tf101a-norel', pg_temp.payload(18.5745, 99.0087, '0810100001',
-      '{"locationSource":"MANUAL_PIN","onBehalf":{"victimName":"ยาย"}}'), 100)$$,
+      -- TF-101E: ความยินยอมบุคคลที่สามบังคับที่เซิร์ฟเวอร์
+      '{"consentVersion":"2026-12-14-ON-BEHALF","thirdPartyConsent":true,"locationSource":"MANUAL_PIN","onBehalf":{"victimName":"ยาย"}}'), 100)$$,
   '22023', null, 'ต้องมีความสัมพันธ์');
 select throws_ok(
   $$select * from public.create_sos_case('tf101a-badphone', pg_temp.payload(18.5745, 99.0087, '0810100001',

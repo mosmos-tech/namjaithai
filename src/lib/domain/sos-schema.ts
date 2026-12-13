@@ -147,6 +147,11 @@ export const step5Schema = z.object({
 // merge ใช้ base schema (ZodObject) ไม่ใช่ refined เพราะ ZodEffects merge ไม่ได้
 // ── TF-101B: แจ้งแทนคนอื่น (ข้อมูลผู้ประสบภัย แยกจากชื่อ/เบอร์ผู้แจ้ง) ─────────────────
 // ฐานข้อมูลตรวจซ้ำใน create_sos_case (TF-101A) และปฏิเสธเมื่อสวิตช์ REPORT_ON_BEHALF ปิด
+// ฉบับข้อความยินยอมที่บันทึกใน cases.consent_version (create_sos_case ตรวจซ้ำ)
+// TF-101E: แจ้งแทนใช้ฉบับแยก เพราะยินยอมเพิ่มเรื่องข้อมูลบุคคลที่สาม (ผู้ประสบภัย) — แจ้งเองยังเป็นฉบับเดิม
+export const WEB_CONSENT_VERSION = "2026-11-06";
+export const ON_BEHALF_CONSENT_VERSION = "2026-12-14-ON-BEHALF";
+
 export const onBehalfSchema = z.object({
   victimName: z
     .string({ error: "กรุณาระบุชื่อผู้ประสบภัย" })
@@ -199,6 +204,8 @@ export const sosSchema = step1Schema
       error: "กรุณาตอบว่าออกจากที่นั่นเองได้ไหม",
     }),
     dangerSignsUnknown: z.literal(true).optional(),
+    // TF-101E: ยินยอมให้ข้อมูลบุคคลที่สาม (บังคับเมื่อแจ้งแทน — ดู refine ด้านล่าง · แจ้งเองส่งมาก็ไม่ใช้)
+    thirdPartyConsent: z.literal(true).optional(),
   })
   .check(
     z.refine((d) => d.locationSource === "ADMIN_AREA" || typeof d.lat === "number", {
@@ -263,6 +270,11 @@ export const sosSchema = step1Schema
   .refine((d) => d.locationSource !== "ADMIN_AREA" || d.subdistrictCode !== undefined, {
     message: "กรุณาเลือกตำบลของผู้ประสบภัย",
     path: ["subdistrictCode"],
+  })
+  // TF-101E: ความยินยอมบุคคลที่สามบังคับที่เซิร์ฟเวอร์ (create_sos_case ตรวจซ้ำ)
+  .refine((d) => d.onBehalf === undefined || d.thirdPartyConsent === true, {
+    message: "กรุณายืนยันความยินยอมให้ข้อมูลบุคคลที่สามก่อนส่งคำขอ",
+    path: ["thirdPartyConsent"],
   });
 
 export type SosFormData = z.infer<typeof sosSchema>;

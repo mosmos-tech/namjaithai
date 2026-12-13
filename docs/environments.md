@@ -76,6 +76,15 @@ merge เข้า `develop` ปุ๊บ ฐานข้อมูลของ u
 - ช่วงที่กำลังให้ทีมหรืออาจารย์ทดสอบบน uat ให้เลื่อน PR ที่ลบ/เปลี่ยนชื่อคอลัมน์ไปก่อน หรือแบ่ง migration เป็น 2 รอบ: รอบแรกเพิ่มของใหม่ รอบถัดไป (หลังโค้ดเลิกใช้ของเก่าแล้ว) ค่อยลบ
 - ข้อมูลทดสอบที่สร้างบน dev ก็เห็นบน uat และในทางกลับกัน
 
+## สวิตช์ฟีเจอร์ (feature_flags) ต่อ environment (TF-101E)
+
+ตาราง `feature_flags` เปิด/ปิดฟีเจอร์ที่ยังทดสอบอยู่ เช่น `REPORT_ON_BEHALF` (แจ้งแทนคนอื่น TF-101) · migration ตั้งทุกสวิตช์เป็น **ปิด** เสมอ = production ปิด
+
+- **dev/uat เปิดอัตโนมัติ:** หลังลง migration บน dev งาน Deploy DB รัน `scripts/ci/enable-dev-feature-flags.sh` ซึ่งส่ง `supabase/env/dev-feature-flags.sql` ผ่าน Supabase Management API — ไม่มีใครรัน SQL มือ · uat ใช้ฐานข้อมูลเดียวกับ dev จึงเปิดด้วย
+- **allow-list 2 ชั้น:** ขั้นนี้รันเฉพาะ environment ที่ตั้ง variable `DEV_SUPABASE_PROJECT_REF` (ตั้งใน GitHub → Settings → Environments → **dev** → Variables เท่านั้น ห้ามตั้งใน production หรือระดับ repo) และสคริปต์เช็กซ้ำว่า project ref = `nsetseehwiabwqtsmjvv` (namjaithai-dev) ไม่ตรง = งานแดง ไม่รัน SQL
+- **เพิ่ม/ปิดสวิตช์บน dev:** แก้ `supabase/env/dev-feature-flags.sql` ผ่าน PR (ต้องรันซ้ำได้ และมีแค่ `update public.feature_flags`) · ลบบรรทัดออกไม่ได้ปิดสวิตช์เอง ต้องเขียน `set is_enabled = false` ไว้
+- **production:** เปิดได้ทางเดียวคือ migration ใหม่ที่ทีมตกลงแล้ว (ผ่าน uat → main และกดอนุมัติ Deploy DB) — ห้ามกดใน Studio
+
 ## เมื่อ migration ล้มเหลว
 
 อาการ: หน้า **Actions** ของ GitHub มีงาน **Deploy DB** สีแดง

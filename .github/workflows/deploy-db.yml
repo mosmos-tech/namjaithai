@@ -90,6 +90,15 @@ jobs:
       - name: Apply migrations
         run: supabase db push --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes
 
+      # TF-101E: เปิดสวิตช์ฟีเจอร์ที่ทดสอบบน dev/uat (supabase/env/dev-feature-flags.sql)
+      # allow-list: รันเฉพาะ environment ที่ตั้ง vars.DEV_SUPABASE_PROJECT_REF (ตั้งไว้ใน environment dev เท่านั้น)
+      # และสคริปต์เช็กซ้ำว่า project ref ตรงกับค่านั้น ไม่ตรง = exit 1 · production ไม่มีตัวแปรนี้จึงไม่รัน
+      - name: Enable dev feature flags
+        if: github.ref_name == 'develop' && vars.DEV_SUPABASE_PROJECT_REF != ''
+        env:
+          DEV_SUPABASE_PROJECT_REF: ${{ vars.DEV_SUPABASE_PROJECT_REF }}
+        run: scripts/ci/enable-dev-feature-flags.sh
+
       # ขั้นนี้รันเฉพาะเมื่อทุกขั้นก่อนหน้าผ่าน: migration ล้มเหลว = ไม่ deploy
       - name: Deploy production (Vercel Deploy Hook)
         if: env.IS_PRODUCTION == 'true'

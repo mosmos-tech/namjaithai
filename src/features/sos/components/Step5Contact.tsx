@@ -522,7 +522,11 @@ export function Step5Contact({
             />
             <span>
               {t.step5.consentBefore}{" "}
-              <Link href="/privacy" className="text-primary-700 underline">
+              {/* TF-101E: ฝั่งอังกฤษมีนโยบายฉบับอังกฤษแล้ว */}
+              <Link
+                href={t.sos.locale === "en" ? "/en/privacy" : "/privacy"}
+                className="text-primary-700 underline"
+              >
                 {t.step5.privacyPolicy}
               </Link>
             </span>
