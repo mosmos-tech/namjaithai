@@ -30,6 +30,7 @@ const PUBLIC_ASSETS = [
   "/pwa/icon-192.png",
   "/pwa/icon-512.png",
   "/pwa/apple-touch-icon.png",
+  "/geo/admin-areas.json",
 ];
 
 self.addEventListener("sync", (event) => {

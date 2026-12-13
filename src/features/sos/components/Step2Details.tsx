@@ -11,7 +11,11 @@ import {
   type IncidentQuestion,
   type WaterLevel,
 } from "../../../lib/domain";
-import { getTotalPeopleCount, type Step2ValidationErrors } from "../draft-storage";
+import {
+  getTotalPeopleCount,
+  type SelfEvacuateAnswer,
+  type Step2ValidationErrors,
+} from "../draft-storage";
 import { useI18n } from "../../../lib/i18n/I18nProvider";
 import { format, pickText } from "../../../lib/i18n/locale";
 
@@ -80,10 +84,12 @@ export const PEOPLE_GROUPS: readonly PeopleGroupConfig[] = [
 
 interface Step2DetailsProps {
   incidentType?: IncidentType;
+  isOnBehalf?: boolean;
   details?: Record<string, string | number | boolean | string[] | undefined>;
   dangerSigns?: string[];
+  dangerSignsUnknown?: boolean;
   waterLevel?: WaterLevel;
-  canSelfEvacuate?: boolean;
+  canSelfEvacuate?: SelfEvacuateAnswer;
   adults: number;
   elderly: number;
   bedridden: number;
@@ -92,7 +98,8 @@ interface Step2DetailsProps {
   hasInjured: boolean;
   errors: Step2ValidationErrors;
   onChangeDangerSigns: (dangerSigns: string[]) => void;
-  onSelectCanSelfEvacuate: (canSelfEvacuate: boolean) => void;
+  onSelectDangerSignsUnknown?: () => void;
+  onSelectCanSelfEvacuate: (canSelfEvacuate: SelfEvacuateAnswer) => void;
   onChangeDetail?: (key: string, value: string | number | boolean | string[] | undefined) => void;
   onChangeCount: (group: PeopleGroupKey, nextValue: number) => void;
   onToggleInjured: (next: boolean) => void;
@@ -113,8 +120,10 @@ interface Step2DetailsProps {
  */
 export function Step2Details({
   incidentType = IncidentType.FLOOD,
+  isOnBehalf = false,
   details = {},
   dangerSigns,
+  dangerSignsUnknown = false,
   waterLevel,
   canSelfEvacuate,
   adults,
@@ -125,6 +134,7 @@ export function Step2Details({
   hasInjured,
   errors,
   onChangeDangerSigns,
+  onSelectDangerSignsUnknown,
   onSelectCanSelfEvacuate,
   onChangeDetail,
   onChangeCount,
@@ -146,7 +156,8 @@ export function Step2Details({
     );
   }
 
-  const noneSelected = Array.isArray(dangerSigns) && dangerSigns.length === 0;
+  const unknownSelected = isOnBehalf && dangerSignsUnknown === true;
+  const noneSelected = !unknownSelected && Array.isArray(dangerSigns) && dangerSigns.length === 0;
 
   const allAnswers: Record<string, unknown> = {
     ...details,
@@ -267,6 +278,23 @@ export function Step2Details({
               className="size-[26px] shrink-0"
             />
           </button>
+          {isOnBehalf && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={unknownSelected}
+              data-testid="danger-signs-unknown"
+              onClick={() => onSelectDangerSignsUnknown?.()}
+              className={optionClass(unknownSelected)}
+            >
+              <span className="text-text-primary min-w-0 flex-1">{t.step2.dangerSignsUnknown}</span>
+              <img
+                src={unknownSelected ? "/brand/radio-on.svg" : "/brand/radio-off.svg"}
+                alt=""
+                className="size-[26px] shrink-0"
+              />
+            </button>
+          )}
         </div>
       </section>
 
@@ -282,19 +310,31 @@ export function Step2Details({
         <div
           role="radiogroup"
           aria-labelledby="evacuate-heading"
-          className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+          className={`grid grid-cols-1 gap-3 ${isOnBehalf ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
         >
-          {[
-            { value: true, label: t.step2.selfEvacYes },
-            { value: false, label: t.step2.selfEvacNo },
-          ].map((option) => {
+          {(
+            [
+              { value: true as SelfEvacuateAnswer, label: t.step2.selfEvacYes, testId: undefined },
+              { value: false as SelfEvacuateAnswer, label: t.step2.selfEvacNo, testId: undefined },
+              ...(isOnBehalf
+                ? [
+                    {
+                      value: "UNKNOWN" as SelfEvacuateAnswer,
+                      label: t.step2.selfEvacUnknown,
+                      testId: "self-evac-unknown",
+                    },
+                  ]
+                : []),
+            ] as const
+          ).map((option) => {
             const selected = canSelfEvacuate === option.value;
             return (
               <button
-                key={option.label}
+                key={String(option.value)}
                 type="button"
                 role="radio"
                 aria-checked={selected}
+                data-testid={option.testId}
                 onClick={() => onSelectCanSelfEvacuate(option.value)}
                 className={optionClass(selected)}
               >

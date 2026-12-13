@@ -22,14 +22,11 @@ export const LocationSource = {
   GMAPS_LINK: "GMAPS_LINK",
   // TF-36: พิกัดที่อ่านจากข้อความ SMS (อาจพิมพ์เอง ไม่รู้ความแม่นยำ) — ฟอร์มเว็บส่งค่านี้ไม่ได้
   SMS: "SMS",
-  // TF-101A: พิกัดจุดกลางตำบลเมื่อผู้แจ้งแทนไม่รู้จุดแน่ชัด
+  // TF-101A/C: พิกัดจุดกลางตำบลเมื่อผู้แจ้งแทนไม่รู้จุดแน่ชัดหรือส่งแบบออฟไลน์
   ADMIN_AREA: "ADMIN_AREA",
 } as const;
 export type LocationSource = (typeof LocationSource)[keyof typeof LocationSource];
-export type WebLocationSource = Exclude<
-  LocationSource,
-  typeof LocationSource.SMS | typeof LocationSource.ADMIN_AREA
->;
+export type WebLocationSource = Exclude<LocationSource, typeof LocationSource.SMS>;
 
 // GPS ที่คลาดเคลื่อนเกินนี้ (เช่น MacBook ที่เดาจาก Wi-Fi ได้ ±16 กม.) ไม่ปักหมุดให้
 // ผู้แจ้งต้องปักเอง วางลิงก์ หรือกด "ส่งพร้อมที่อยู่แทน" (ต้องกรอกที่อยู่) — ไม่บล็อกการขอความช่วยเหลือ
@@ -69,9 +66,14 @@ export function accuracyForLocationSource(
 
 export const accuracyMSchema = z.number().min(0, "ค่าความคลาดเคลื่อนต้องไม่ติดลบ");
 
-// ฟอร์มเว็บรับเฉพาะ 3 วิธีนี้ — SMS ตั้งได้จากเซิร์ฟเวอร์เท่านั้น (TF-36)
+// ฟอร์มเว็บรับ 4 วิธีนี้ — ADMIN_AREA ใช้ได้เฉพาะโหมดแจ้งแทน (ตรวจใน sosSchema.refine) · SMS ตั้งจากเซิร์ฟเวอร์เท่านั้น
 export const locationSourceSchema = z.enum(
-  [LocationSource.GPS, LocationSource.MANUAL_PIN, LocationSource.GMAPS_LINK],
+  [
+    LocationSource.GPS,
+    LocationSource.MANUAL_PIN,
+    LocationSource.GMAPS_LINK,
+    LocationSource.ADMIN_AREA,
+  ],
   { error: "ไม่รู้จักวิธีระบุตำแหน่งนี้" },
 );
 

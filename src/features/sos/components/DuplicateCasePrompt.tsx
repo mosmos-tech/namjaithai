@@ -31,7 +31,7 @@ export function DuplicateCasePrompt({
 }: DuplicateCasePromptProps) {
   const { t } = useI18n();
   const text = t.sos.duplicate;
-  const nearby = matchReason === "NEARBY_50M";
+  const nearby = matchReason === "NEARBY";
   const headingRef = useRef<HTMLHeadingElement>(null);
   const isSubmitting = pendingAction !== null;
 

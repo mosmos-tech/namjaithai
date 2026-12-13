@@ -28,7 +28,7 @@ export type DuplicateAction = (typeof DuplicateAction)[keyof typeof DuplicateAct
 
 export const DuplicateMatchReason = {
   SAME_PHONE: "SAME_PHONE",
-  NEARBY_50M: "NEARBY_50M",
+  NEARBY: "NEARBY",
   BOTH: "BOTH",
 } as const;
 export type DuplicateMatchReason =
@@ -50,7 +50,7 @@ export const duplicateActionLabels: Record<
 export function duplicateOptionsFor(
   matchReason: DuplicateMatchReason,
 ): Exclude<DuplicateAction, "ASK">[] {
-  return matchReason === "NEARBY_50M" ? ["CREATE_NEW"] : ["UPDATE_EXISTING", "CREATE_NEW"];
+  return matchReason === "NEARBY" ? ["CREATE_NEW"] : ["UPDATE_EXISTING", "CREATE_NEW"];
 }
 
 const duplicateActionValues = Object.values(DuplicateAction) as [
@@ -193,7 +193,7 @@ export function findDuplicateCandidate(
         ? DuplicateMatchReason.BOTH
         : isSamePhone
           ? DuplicateMatchReason.SAME_PHONE
-          : DuplicateMatchReason.NEARBY_50M;
+          : DuplicateMatchReason.NEARBY;
 
     matches.push({
       caseId: item.caseId,

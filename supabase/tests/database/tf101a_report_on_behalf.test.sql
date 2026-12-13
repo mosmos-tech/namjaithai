@@ -189,7 +189,7 @@ select is(pg_temp.dup_reason('tf101a-dup-victim2', pg_temp.payload(18.7100, 99.1
 -- ~200 ม. จากเคสแจ้งแทน คนละเบอร์
 select is(pg_temp.dup_reason('tf101a-dup-near', pg_temp.payload(18.5763, 99.0087, '0810100006',
     pg_temp.behalf(null))),
-  'NEARBY_50M', 'เคสแจ้งแทนใกล้กัน ~200 ม. → ถาม (ระยะ 300 ม. เฉพาะแจ้งแทน)');
+  'NEARBY', 'เคสแจ้งแทนใกล้กัน ~200 ม. → ถาม (ระยะ 300 ม. เฉพาะแจ้งแทน)');
 select is((select count(*)::int from public.cases where idempotency_key like 'tf101a-dup-%'), 0,
   'ระบบแค่ถาม ไม่รวม/ไม่สร้างเคสเอง');
 -- ~200 ม. จากเคสปกติ คนละเบอร์ ทั้งคู่แจ้งเอง → ใช้ 50 ม. เดิม ไม่ถาม

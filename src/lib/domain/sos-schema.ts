@@ -185,13 +185,39 @@ export const sosSchema = step1Schema
     healthConsent: z.literal(true, { error: "กรุณายินยอมให้ใช้ข้อมูลสุขภาพ" }),
     // TF-63: ภาษาของฟอร์มที่ผู้แจ้งใช้ — คำตอบยังเป็นรหัสเดิม ค่านี้ใช้ทำป้ายฝั่งกู้ภัยและลิงก์ติดตาม
     reporterLocale: z.enum(["th", "en"]).optional(),
-    // TF-101B: แจ้งแทน + คำตอบ "ไม่ทราบ" (ใช้ได้เฉพาะแจ้งแทน — ดู refine ด้านล่าง)
+    // TF-101B/C: แจ้งแทน + คำตอบ "ไม่ทราบ" + ออฟไลน์ส่งด้วยรหัสตำบล (ADMIN_AREA)
+    lat: latSchema.optional(),
+    lng: lngSchema.optional(),
+    subdistrictCode: z
+      .number({ error: "รหัสตำบลต้องเป็นตัวเลข" })
+      .int("รหัสตำบลต้องเป็นจำนวนเต็ม")
+      .min(100000, "รหัสตำบลไม่ถูกต้อง")
+      .max(999999, "รหัสตำบลไม่ถูกต้อง")
+      .optional(),
     onBehalf: onBehalfSchema.optional(),
     canSelfEvacuate: z.union([z.boolean(), z.literal("UNKNOWN")], {
       error: "กรุณาตอบว่าออกจากที่นั่นเองได้ไหม",
     }),
     dangerSignsUnknown: z.literal(true).optional(),
   })
+  .check(
+    z.refine((d) => d.locationSource === "ADMIN_AREA" || typeof d.lat === "number", {
+      message: "กรุณาระบุตำแหน่ง (พิกัด)",
+      path: ["lat"],
+      when: (payload) =>
+        typeof payload.value === "object" &&
+        payload.value !== null &&
+        (payload.value as Record<string, unknown>).lat === undefined,
+    }),
+    z.refine((d) => d.locationSource === "ADMIN_AREA" || typeof d.lng === "number", {
+      message: "กรุณาระบุตำแหน่ง (พิกัด)",
+      path: ["lng"],
+      when: (payload) =>
+        typeof payload.value === "object" &&
+        payload.value !== null &&
+        (payload.value as Record<string, unknown>).lng === undefined,
+    }),
+  )
   .refine((d) => d.adults + d.elderly + d.bedridden + d.children > 0, {
     message: "ต้องมีผู้ติดค้างอย่างน้อย 1 คน",
     path: ["adults"],
@@ -219,10 +245,24 @@ export const sosSchema = step1Schema
     message: "ติ๊กสัญญาณอันตรายแล้ว ตอบ ไม่ทราบ ไม่ได้",
     path: ["dangerSignsUnknown"],
   })
-  // แจ้งแทน = ห้ามใช้ GPS ของคนแจ้ง (TF-101A) · ADMIN_AREA (ออฟไลน์) เพิ่มใน TF-101C
-  .refine((d) => d.onBehalf === undefined || d.locationSource === "MANUAL_PIN", {
-    message: "แจ้งแทนต้องปักหมุดตำแหน่งของผู้ประสบภัยเอง",
+  // TF-101B/C: แจ้งแทนห้ามใช้ GPS ของคนแจ้ง (รับปักหมุดเอง MANUAL_PIN หรือรหัสตำบล ADMIN_AREA ตอนออฟไลน์)
+  .refine(
+    (d) =>
+      d.onBehalf === undefined ||
+      d.locationSource === "MANUAL_PIN" ||
+      d.locationSource === "ADMIN_AREA",
+    {
+      message: "แจ้งแทนต้องปักหมุดตำแหน่งของผู้ประสบภัยเอง หรือเลือกตำบล",
+      path: ["locationSource"],
+    },
+  )
+  .refine((d) => d.locationSource !== "ADMIN_AREA" || d.onBehalf !== undefined, {
+    message: "ส่งด้วยจุดกลางตำบลได้เฉพาะตอนแจ้งแทนคนอื่น",
     path: ["locationSource"],
+  })
+  .refine((d) => d.locationSource !== "ADMIN_AREA" || d.subdistrictCode !== undefined, {
+    message: "กรุณาเลือกตำบลของผู้ประสบภัย",
+    path: ["subdistrictCode"],
   });
 
 export type SosFormData = z.infer<typeof sosSchema>;

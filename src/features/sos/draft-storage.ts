@@ -12,6 +12,7 @@ import {
   INCIDENT_REGISTRY,
   UNIVERSAL_DANGER_SIGNS,
   LocationSource,
+  THAI_PHONE_REGEX,
   accuracyForLocationSource,
   isInaccurateGps,
   isQuestionVisible,
@@ -60,6 +61,10 @@ export const DEFAULT_THAILAND_CENTER = {
 export type GpsErrorCode = "PERMISSION_DENIED" | "POSITION_UNAVAILABLE" | "TIMEOUT" | "UNSUPPORTED";
 
 export type SosStepNumber = 1 | 2 | 3 | 4 | 5;
+
+export type ReportMode = "SELF" | "ON_BEHALF";
+
+export type SelfEvacuateAnswer = boolean | "UNKNOWN";
 
 export interface SosStepDefinition {
   step: SosStepNumber;
@@ -125,12 +130,14 @@ export const SOS_STEPS: readonly SosStepDefinition[] = [
  */
 export interface SosDraft {
   currentStep: SosStepNumber;
-  // ขั้นที่ 1: เกิดเหตุอะไร (TF-50) — undefined = ยังไม่ได้ตอบ
+  // ขั้นที่ 1: เกิดเหตุอะไร (TF-50, TF-101C) — undefined = ยังไม่ได้ตอบ
   incidentType?: IncidentType;
   atScene?: boolean;
-  // ขั้นที่ 2: รายละเอียดเหตุ — สัญญาณอันตราย ออกเองได้ไหม (TF-55) ระดับน้ำ (คำถามน้ำท่วม)
+  reportMode?: ReportMode;
+  // ขั้นที่ 2: รายละเอียดเหตุ — สัญญาณอันตราย ออกเองได้ไหม (TF-55, TF-101C) ระดับน้ำ (คำถามน้ำท่วม)
   dangerSigns?: string[];
-  canSelfEvacuate?: boolean;
+  dangerSignsUnknown?: boolean;
+  canSelfEvacuate?: SelfEvacuateAnswer;
   waterLevel?: WaterLevel;
   // ขั้นที่ 3: ตำแหน่ง (TF-09)
   lat?: number;
@@ -161,11 +168,15 @@ export interface SosDraft {
   // ขั้นที่ 4: สิ่งที่ต้องการ (TF-11)
   needs: Need[];
   otherDetail: string;
-  // ขั้นที่ 5: ข้อมูลติดต่อและรูปถ่าย (TF-11)
+  // ขั้นที่ 5: ข้อมูลติดต่อและรูปถ่าย (TF-11, TF-101C)
   name: string;
   phone: string;
   lineId: string;
   notes: string;
+  victimName?: string;
+  victimRelationship?: string;
+  victimPhone?: string;
+  thirdPartyConsent?: boolean;
   photos: SosDraftPhoto[];
   consent: boolean;
   healthConsent: boolean;
@@ -180,7 +191,9 @@ export function createInitialSosDraft(): SosDraft {
     currentStep: 1,
     incidentType: undefined,
     atScene: undefined,
+    reportMode: undefined,
     dangerSigns: undefined,
+    dangerSignsUnknown: undefined,
     canSelfEvacuate: undefined,
     waterLevel: undefined,
     addressLine: "",
@@ -200,6 +213,10 @@ export function createInitialSosDraft(): SosDraft {
     phone: "",
     lineId: "",
     notes: "",
+    victimName: "",
+    victimRelationship: "",
+    victimPhone: "",
+    thirdPartyConsent: false,
     photos: [],
     consent: false,
     healthConsent: false,
@@ -255,6 +272,46 @@ export function applyIncidentTypeToDraft(draft: SosDraft, incidentType: Incident
   };
 }
 
+/**
+ * TF-101C: สลับโหมดแจ้งระหว่าง ตัวฉันเอง (SELF) กับ แจ้งแทนคนอื่น (ON_BEHALF)
+ * - กลับเป็น SELF: ล้างคำตอบเฉพาะแจ้งแทน ("ไม่ทราบ", ADMIN_AREA, ความยินยอมบุคคลที่สาม)
+ * - เปลี่ยนเป็น ON_BEHALF: ล้างพิกัดจาก GPS/ลิงก์ของเครื่องผู้แจ้ง กันส่งพิกัดผิดที่
+ */
+export function applyReportModeToDraft(draft: SosDraft, mode: ReportMode): SosDraft {
+  if (mode === "SELF") {
+    const clearAdminArea = draft.locationSource === LocationSource.ADMIN_AREA;
+    return {
+      ...draft,
+      reportMode: "SELF",
+      atScene: true,
+      dangerSignsUnknown: undefined,
+      dangerSigns: draft.dangerSignsUnknown ? undefined : draft.dangerSigns,
+      canSelfEvacuate: draft.canSelfEvacuate === "UNKNOWN" ? undefined : draft.canSelfEvacuate,
+      ...(clearAdminArea
+        ? { lat: undefined, lng: undefined, accuracyM: undefined, locationSource: undefined }
+        : {}),
+      thirdPartyConsent: false,
+    };
+  }
+  const clearSelfGps =
+    draft.locationSource === LocationSource.GPS ||
+    draft.locationSource === LocationSource.GMAPS_LINK;
+  return {
+    ...draft,
+    reportMode: "ON_BEHALF",
+    atScene: false,
+    ...(clearSelfGps
+      ? {
+          lat: undefined,
+          lng: undefined,
+          accuracyM: undefined,
+          locationSource: undefined,
+          addressFallback: false,
+        }
+      : {}),
+  };
+}
+
 export interface Step1ValidationErrors {
   incidentType?: string;
   atScene?: string;
@@ -268,9 +325,10 @@ export interface Step1ValidationErrors {
  *   enabledTypes = รายการที่แอดมินเปิดไว้ (TF-30) ไม่ส่งมา = ไม่ตรวจ (เซิร์ฟเวอร์ตรวจซ้ำอยู่แล้ว)
  */
 export function validateStep1Draft(
-  draft: Pick<SosDraft, "incidentType" | "atScene">,
+  draft: Pick<SosDraft, "incidentType" | "atScene" | "reportMode">,
   enabledTypes?: readonly IncidentType[],
   t: SosText = SOS_TEXT_TH,
+  options?: { onBehalfEnabled?: boolean },
 ): {
   valid: boolean;
   errors: Step1ValidationErrors;
@@ -278,21 +336,38 @@ export function validateStep1Draft(
   const errors: Step1ValidationErrors = {
     missingSummary: [],
   };
-  const result = step1Schema
-    .pick({ incidentType: true, atScene: true })
-    .safeParse({ incidentType: draft.incidentType, atScene: draft.atScene });
+  const allowOnBehalf = options?.onBehalfEnabled === true;
 
-  if (!result.success) {
-    for (const issue of result.error.issues) {
-      if (issue.path[0] === "atScene" && !errors.atScene) {
-        errors.atScene = schemaMessage(issue.message, t.v.atSceneOnly, t);
-        errors.missingSummary.push(t.v.sumAtScene);
-      } else if (issue.path[0] === "incidentType" && !errors.incidentType) {
-        errors.incidentType = schemaMessage(issue.message, t.v.incidentInvalid, t);
-        errors.missingSummary.push(t.v.sumIncident);
+  if (allowOnBehalf) {
+    const incidentCheck = step1Schema
+      .pick({ incidentType: true })
+      .safeParse({ incidentType: draft.incidentType });
+    if (!incidentCheck.success) {
+      errors.incidentType = schemaMessage(
+        incidentCheck.error.issues[0]?.message,
+        t.v.incidentInvalid,
+        t,
+      );
+      errors.missingSummary.push(t.v.sumIncident);
+    }
+  } else {
+    const result = step1Schema
+      .pick({ incidentType: true, atScene: true })
+      .safeParse({ incidentType: draft.incidentType, atScene: draft.atScene });
+
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        if (issue.path[0] === "atScene" && !errors.atScene) {
+          errors.atScene = schemaMessage(issue.message, t.v.atSceneOnly, t);
+          errors.missingSummary.push(t.v.sumAtScene);
+        } else if (issue.path[0] === "incidentType" && !errors.incidentType) {
+          errors.incidentType = schemaMessage(issue.message, t.v.incidentInvalid, t);
+          errors.missingSummary.push(t.v.sumIncident);
+        }
       }
     }
   }
+
   if (
     !errors.incidentType &&
     (!draft.incidentType || (enabledTypes && !enabledTypes.includes(draft.incidentType)))
@@ -321,18 +396,26 @@ export interface Step2ValidationErrors {
  * - ต้องตอบเรื่องสัญญาณอันตราย (ติ๊ก หรือกด "ไม่มี") และออกเองได้ไหม ระดับน้ำไม่บังคับ
  */
 function validateDangerAnswers(
-  draft: Pick<SosDraft, "dangerSigns" | "canSelfEvacuate" | "waterLevel">,
+  draft: Pick<
+    SosDraft,
+    "dangerSigns" | "dangerSignsUnknown" | "canSelfEvacuate" | "waterLevel" | "reportMode"
+  >,
   errors: Step2ValidationErrors,
   t: SosText,
 ): void {
   const validWaterLevels = Object.values(WaterLevel) as string[];
+  const isOnBehalf = draft.reportMode === "ON_BEHALF";
+  const hasDangerUnknown = isOnBehalf && draft.dangerSignsUnknown === true;
 
-  if (!Array.isArray(draft.dangerSigns)) {
+  if (!hasDangerUnknown && !Array.isArray(draft.dangerSigns)) {
     errors.dangerSigns = t.v.dangerRequired;
     errors.missingSummary.push(t.v.sumDanger);
   }
 
-  if (typeof draft.canSelfEvacuate !== "boolean") {
+  const validSelfEvac =
+    typeof draft.canSelfEvacuate === "boolean" ||
+    (isOnBehalf && draft.canSelfEvacuate === "UNKNOWN");
+  if (!validSelfEvac) {
     errors.canSelfEvacuate = t.v.selfEvacRequired;
     errors.missingSummary.push(t.v.sumSelfEvac);
   }
@@ -347,8 +430,8 @@ function validateDangerAnswers(
     const result = step1Schema
       .pick({ dangerSigns: true, canSelfEvacuate: true, waterLevel: true })
       .safeParse({
-        dangerSigns: draft.dangerSigns,
-        canSelfEvacuate: draft.canSelfEvacuate,
+        dangerSigns: hasDangerUnknown ? [] : draft.dangerSigns,
+        canSelfEvacuate: draft.canSelfEvacuate === "UNKNOWN" ? false : draft.canSelfEvacuate,
         waterLevel: draft.waterLevel,
       });
     if (!result.success) {
@@ -359,6 +442,7 @@ function validateDangerAnswers(
 }
 
 export interface Step3ValidationErrors {
+  subdistrict?: string;
   location?: string;
   addressLine?: string;
   landmark?: string;
@@ -367,18 +451,22 @@ export interface Step3ValidationErrors {
 
 /**
  * ตรวจสอบข้อมูลขั้นที่ 3 (พิกัดและจุดสังเกต) ด้วย step2Schema จาก src/lib/domain
- * - พิกัด (lat, lng) ต้องอยู่ในขอบเขตประเทศไทย
- * - จุดสังเกต (landmark) บังคับต้องระบุเพื่อให้ทีมกู้ภัยสังเกตเห็นได้เมื่อป้ายบ้านจมน้ำ
+ * - โหมดปกติ: พิกัด (lat, lng) ต้องอยู่ในขอบเขตประเทศไทย + จุดสังเกตบังคับ
+ * - โหมดแจ้งแทน (TF-101C): บังคับเลือกตำบล (6 หลัก) + ปักหมุดเอง (MANUAL_PIN) หรือจุดกลางตำบลตอนออฟไลน์ (ADMIN_AREA) + จุดสังเกต
  */
 export function validateStep3Draft(
   draft: Pick<
     SosDraft,
+    | "reportMode"
     | "lat"
     | "lng"
     | "accuracyM"
     | "locationSource"
     | "addressFallback"
     | "addressLine"
+    | "provinceCode"
+    | "districtCode"
+    | "subdistrictCode"
     | "province"
     | "district"
     | "subdistrict"
@@ -389,6 +477,48 @@ export function validateStep3Draft(
   valid: boolean;
   errors: Step3ValidationErrors;
 } {
+  if (draft.reportMode === "ON_BEHALF") {
+    const errors: Step3ValidationErrors = { missingSummary: [] };
+    const hasSubdistrictCode = /^\d{6}$/.test(draft.subdistrictCode ?? "");
+    if (!hasSubdistrictCode) {
+      errors.subdistrict = t.v.subdistrictRequired;
+      errors.missingSummary.push(t.v.sumSubdistrict);
+    }
+
+    if (draft.locationSource === LocationSource.ADMIN_AREA) {
+      // ออฟไลน์ส่งด้วยจุดกลางตำบล (ADMIN_AREA) — ไม่ต้องมี lat/lng
+    } else if (draft.locationSource === LocationSource.MANUAL_PIN) {
+      if (typeof draft.lat !== "number" || typeof draft.lng !== "number") {
+        errors.location = t.v.onBehalfPinRequired;
+        errors.missingSummary.push(t.v.sumLocation);
+      } else {
+        const latCheck = latSchema.safeParse(draft.lat);
+        const lngCheck = lngSchema.safeParse(draft.lng);
+        if (!latCheck.success || !lngCheck.success) {
+          errors.location = schemaMessage(
+            latCheck.error?.issues[0]?.message ?? lngCheck.error?.issues[0]?.message,
+            t.v.locationOutsideThailand,
+            t,
+          );
+          errors.missingSummary.push(t.v.sumLocation);
+        }
+      }
+    } else {
+      errors.location = t.v.onBehalfPinRequired;
+      errors.missingSummary.push(t.v.sumLocation);
+    }
+
+    if (!draft.landmark || draft.landmark.trim().length === 0) {
+      errors.landmark = t.v.landmarkRequired;
+      errors.missingSummary.push(t.v.sumLandmark);
+    }
+
+    return {
+      valid: errors.missingSummary.length === 0,
+      errors,
+    };
+  }
+
   const result = step2Schema.safeParse({
     lat: draft.lat,
     lng: draft.lng,
@@ -628,7 +758,14 @@ export function validateStep2Draft(
     Partial<
       Pick<
         SosDraft,
-        "incidentType" | "details" | "canSelfEvacuate" | "waterLevel" | "hasInjured" | "dangerSigns"
+        | "incidentType"
+        | "reportMode"
+        | "details"
+        | "canSelfEvacuate"
+        | "waterLevel"
+        | "hasInjured"
+        | "dangerSigns"
+        | "dangerSignsUnknown"
       >
     >,
   t: SosText = SOS_TEXT_TH,
@@ -869,6 +1006,10 @@ export interface Step5ValidationErrors {
   photos?: string;
   consent?: string;
   healthConsent?: string;
+  victimName?: string;
+  victimRelationship?: string;
+  victimPhone?: string;
+  thirdPartyConsent?: string;
   missingSummary: string[];
 }
 
@@ -877,10 +1018,16 @@ export interface Step5ValidationErrors {
  * เกณฑ์ผ่าน:
  * - ชื่อต้องไม่ว่างเปล่า
  * - เบอร์โทรตรวจรูปแบบเบอร์ไทย (มือถือ 06x-09x 10 หลัก หรือเบอร์บ้าน 02x-05x 9-10 หลัก)
+ * - โหมดแจ้งแทน (TF-101C): บังคับชื่อผู้ประสบภัย, ความสัมพันธ์, ยินยอมข้อมูลบุคคลที่สาม; เบอร์ผู้ประสบภัยไม่บังคับแต่ถ้ากรอกต้องเป็นเบอร์ไทย
  * - รูปถ่ายแนบได้ไม่เกิน 3 รูป และแต่ละรูปต้องถูกบีบอัดให้ไม่เกิน 500 KB
  */
 export function validateStep5Draft(
   draft: Pick<SosDraft, "name" | "phone" | "lineId" | "notes"> & {
+    reportMode?: ReportMode;
+    victimName?: string;
+    victimRelationship?: string;
+    victimPhone?: string;
+    thirdPartyConsent?: boolean;
     photos?: readonly SosDraftPhoto[];
     consent?: boolean;
     healthConsent?: boolean;
@@ -889,11 +1036,45 @@ export function validateStep5Draft(
 ): {
   valid: boolean;
   normalizedPhone?: string;
+  normalizedVictimPhone?: string;
   errors: Step5ValidationErrors;
 } {
   const errors: Step5ValidationErrors = {
     missingSummary: [],
   };
+  const isOnBehalf = draft.reportMode === "ON_BEHALF";
+  let normalizedVictimPhone: string | undefined;
+
+  if (isOnBehalf) {
+    const trimmedVictimName = (draft.victimName ?? "").trim();
+    if (trimmedVictimName.length === 0) {
+      errors.victimName = t.v.victimNameRequired;
+      errors.missingSummary.push(t.v.sumVictimName);
+    } else if (trimmedVictimName.length > 100) {
+      errors.victimName = t.v.victimNameTooLong;
+      errors.missingSummary.push(t.v.sumVictimName);
+    }
+
+    const trimmedRel = (draft.victimRelationship ?? "").trim();
+    if (trimmedRel.length === 0) {
+      errors.victimRelationship = t.v.relationshipRequired;
+      errors.missingSummary.push(t.v.sumRelationship);
+    } else if (trimmedRel.length > 50) {
+      errors.victimRelationship = t.v.relationshipTooLong;
+      errors.missingSummary.push(t.v.sumRelationship);
+    }
+
+    const rawVictimPhone = (draft.victimPhone ?? "").trim();
+    if (rawVictimPhone.length > 0) {
+      const norm = normalizePhoneInput(rawVictimPhone);
+      if (!THAI_PHONE_REGEX.test(norm)) {
+        errors.victimPhone = t.v.victimPhoneInvalid;
+        errors.missingSummary.push(t.v.sumVictimPhoneInvalid);
+      } else {
+        normalizedVictimPhone = norm;
+      }
+    }
+  }
 
   const trimmedName = draft.name?.trim() ?? "";
   if (trimmedName.length === 0) {
@@ -943,6 +1124,10 @@ export function validateStep5Draft(
     errors.healthConsent = t.v.healthConsentRequired;
     errors.missingSummary.push(t.v.sumHealthConsent);
   }
+  if (isOnBehalf && draft.thirdPartyConsent !== true) {
+    errors.thirdPartyConsent = t.v.thirdPartyConsentRequired;
+    errors.missingSummary.push(t.v.sumThirdPartyConsent);
+  }
 
   const photos = draft.photos ?? [];
   if (photos.length > MAX_SOS_PHOTOS) {
@@ -960,11 +1145,16 @@ export function validateStep5Draft(
     !errors.photos &&
     !errors.consent &&
     !errors.healthConsent &&
+    !errors.victimName &&
+    !errors.victimRelationship &&
+    !errors.victimPhone &&
+    !errors.thirdPartyConsent &&
     parsed.success;
 
   return {
     valid,
     normalizedPhone: parsed.success ? parsed.data.phone : undefined,
+    normalizedVictimPhone,
     errors,
   };
 }
@@ -1022,6 +1212,15 @@ export function loadSosDraft(
         ? (parsed.incidentType as IncidentType)
         : undefined;
     const atScene = typeof parsed.atScene === "boolean" ? parsed.atScene : undefined;
+    // TF-101C: แปลงร่างเก่าที่มี atScene === true → reportMode: "SELF"
+    // ส่วนร่างเก่าที่มี atScene === false (ยังไม่มี reportMode) คงค่า atScene ไว้ให้ SosWizard แปลงเมื่อสวิตช์เปิด
+    const reportMode: ReportMode | undefined =
+      parsed.reportMode === "SELF" || parsed.reportMode === "ON_BEHALF"
+        ? parsed.reportMode
+        : atScene === true
+          ? "SELF"
+          : undefined;
+    const isOnBehalf = reportMode === "ON_BEHALF";
 
     // ร่างที่บันทึกก่อน TF-55 มี urgency แต่ไม่มีคำตอบใหม่ → กลับไปตอบขั้น 1 ใหม่
     const dangerSigns = Array.isArray(parsed.dangerSigns)
@@ -1029,8 +1228,14 @@ export function loadSosDraft(
           (key): key is string => typeof key === "string" && validDangerSigns.includes(key),
         )
       : undefined;
-    const canSelfEvacuate =
-      typeof parsed.canSelfEvacuate === "boolean" ? parsed.canSelfEvacuate : undefined;
+    const dangerSignsUnknown =
+      isOnBehalf && parsed.dangerSignsUnknown === true ? true : undefined;
+    const canSelfEvacuate: SelfEvacuateAnswer | undefined =
+      typeof parsed.canSelfEvacuate === "boolean"
+        ? parsed.canSelfEvacuate
+        : isOnBehalf && parsed.canSelfEvacuate === "UNKNOWN"
+          ? "UNKNOWN"
+          : undefined;
 
     const locationSource = locationSourceSchema.safeParse(parsed.locationSource).data;
 
@@ -1087,10 +1292,17 @@ export function loadSosDraft(
       currentStep: rawStep,
       incidentType,
       atScene,
+      reportMode,
       dangerSigns,
+      dangerSignsUnknown,
       canSelfEvacuate,
       consent: false,
       healthConsent: false,
+      thirdPartyConsent: false,
+      victimName: typeof parsed.victimName === "string" ? parsed.victimName : "",
+      victimRelationship:
+        typeof parsed.victimRelationship === "string" ? parsed.victimRelationship : "",
+      victimPhone: typeof parsed.victimPhone === "string" ? parsed.victimPhone : "",
       hasDisabled: parsed.hasDisabled === true,
       hasInjured: parsed.hasInjured === true,
       waterLevel,
@@ -1103,7 +1315,13 @@ export function loadSosDraft(
     };
     // ร่างเก่า (ก่อน TF-66): คำถามย้ายขั้น จึงพากลับไปขั้นแรกที่ยังไม่ครบ
     // ร่างปัจจุบัน: ขั้น 1 ไม่ครบหรือตอบว่าไม่ได้อยู่ที่จุดเกิดเหตุ ให้กลับมาเริ่มที่ขั้นที่ 1 (เหมือนเดิม)
-    const limit = legacy ? firstIncompleteStep(draft) : validateStep1Draft(draft).valid ? 5 : 1;
+    const limit = legacy
+      ? firstIncompleteStep(draft)
+      : validateStep1Draft(draft, undefined, SOS_TEXT_TH, {
+            onBehalfEnabled: draft.reportMode === "ON_BEHALF",
+          }).valid
+        ? 5
+        : 1;
     return {
       ...draft,
       currentStep: Math.min(rawStep, limit) as SosStepNumber,
@@ -1437,6 +1655,8 @@ export async function submitSosDraft(
     } = options;
     const list = (items: string[], joiner: string) => items.join(joiner);
 
+    const isOnBehalf = draft.reportMode === "ON_BEHALF";
+
     const check5 = validateStep5Draft(draft, t);
     if (!check5.valid) {
       return {
@@ -1449,7 +1669,7 @@ export async function submitSosDraft(
       };
     }
 
-    const check1 = validateStep1Draft(draft, undefined, t);
+    const check1 = validateStep1Draft(draft, undefined, t, { onBehalfEnabled: isOnBehalf });
     if (!check1.valid) {
       return {
         status: "invalid_step",
@@ -1484,7 +1704,14 @@ export async function submitSosDraft(
     }
 
     const check3 = validateStep3Draft(draft, t);
-    if (!check3.valid || typeof draft.lat !== "number" || typeof draft.lng !== "number") {
+    const isAdminArea =
+      isOnBehalf &&
+      draft.locationSource === LocationSource.ADMIN_AREA &&
+      /^\d{6}$/.test(draft.subdistrictCode ?? "");
+    if (
+      !check3.valid ||
+      (!isAdminArea && (typeof draft.lat !== "number" || typeof draft.lng !== "number"))
+    ) {
       return {
         status: "invalid_step",
         step: 3,
@@ -1496,6 +1723,7 @@ export async function submitSosDraft(
     }
 
     const normalizedPhone = check5.normalizedPhone ?? normalizePhoneInput(draft.phone);
+    const normalizedVictimPhone = check5.normalizedVictimPhone;
     const idempotencyKey =
       draft.idempotencyKey && draft.idempotencyKey.trim().length > 0
         ? draft.idempotencyKey.trim()
@@ -1506,6 +1734,13 @@ export async function submitSosDraft(
       name: draft.name.trim(),
       phone: normalizedPhone,
       landmark: draft.landmark.trim(),
+      ...(isOnBehalf
+        ? {
+            victimName: (draft.victimName ?? "").trim(),
+            victimRelationship: (draft.victimRelationship ?? "").trim(),
+            victimPhone: normalizedVictimPhone ?? "",
+          }
+        : {}),
       idempotencyKey,
     };
 
@@ -1518,10 +1753,15 @@ export async function submitSosDraft(
         continue;
       }
       let val: IncidentDetailValue | undefined = nextDraft.details?.[q.key];
+      if (q.key === "canSelfEvacuate" && typeof nextDraft.canSelfEvacuate !== "boolean") {
+        // TF-101B/C: "UNKNOWN" ส่งที่ระดับบนสุด ไม่ใส่ใน details (กัน schema boolean ฝั่งเซิร์ฟเวอร์ตีกลับ)
+        continue;
+      }
       if (val === undefined) {
         if (q.key === "waterLevel") val = nextDraft.waterLevel;
-        else if (q.key === "canSelfEvacuate") val = nextDraft.canSelfEvacuate;
-        else if (q.key === "hasInjured" && nextDraft.hasInjured) val = true;
+        else if (q.key === "canSelfEvacuate" && typeof nextDraft.canSelfEvacuate === "boolean") {
+          val = nextDraft.canSelfEvacuate;
+        } else if (q.key === "hasInjured" && nextDraft.hasInjured) val = true;
         else if (q.key === "vehicleTypes" && nextDraft.details?.vehicleType !== undefined) {
           val = Array.isArray(nextDraft.details.vehicleType)
             ? nextDraft.details.vehicleType
@@ -1533,15 +1773,18 @@ export async function submitSosDraft(
       }
     }
 
+    const dangerSignsUnknown = isOnBehalf && nextDraft.dangerSignsUnknown === true;
     const basePayload = {
       incidentType: nextDraft.incidentType,
-      atScene: nextDraft.atScene,
-      dangerSigns: nextDraft.dangerSigns,
+      ...(isOnBehalf ? {} : { atScene: nextDraft.atScene }),
+      dangerSigns: dangerSignsUnknown ? [] : nextDraft.dangerSigns,
+      ...(dangerSignsUnknown ? { dangerSignsUnknown: true as const } : {}),
       canSelfEvacuate: nextDraft.canSelfEvacuate,
       waterLevel: activeType === IncidentType.FLOOD ? nextDraft.waterLevel : undefined,
       details: detailsPayload,
-      lat: nextDraft.lat,
-      lng: nextDraft.lng,
+      ...(isAdminArea
+        ? { subdistrictCode: Number(nextDraft.subdistrictCode) }
+        : { lat: nextDraft.lat, lng: nextDraft.lng }),
       accuracyM: accuracyForLocationSource(nextDraft.locationSource, nextDraft.accuracyM),
       locationSource: nextDraft.locationSource,
       addressLine: nextDraft.addressLine?.trim() || undefined,
@@ -1562,6 +1805,15 @@ export async function submitSosDraft(
       phone: nextDraft.phone,
       lineId: nextDraft.lineId || undefined,
       notes: nextDraft.notes || undefined,
+      ...(isOnBehalf
+        ? {
+            onBehalf: {
+              victimName: nextDraft.victimName ?? "",
+              relationship: nextDraft.victimRelationship ?? "",
+              ...(normalizedVictimPhone ? { victimPhone: normalizedVictimPhone } : {}),
+            },
+          }
+        : {}),
       consent: nextDraft.consent,
       healthConsent: nextDraft.healthConsent,
       // TF-63: ภาษาของฟอร์มที่ผู้แจ้งใช้ (กู้ภัยเห็นป้าย / ลิงก์ติดตามพาไปภาษานี้)
@@ -1612,6 +1864,13 @@ export async function submitSosDraft(
             caseCode: data.caseCode,
             trackingToken: data.trackingToken,
             confirmationToken: data.confirmationToken,
+          };
+        }
+        if (response.status === 403 || data.code === "REPORT_ON_BEHALF_DISABLED") {
+          return {
+            status: "api_error",
+            error: t.submit.onBehalfDisabled,
+            idempotencyKey,
           };
         }
         return {

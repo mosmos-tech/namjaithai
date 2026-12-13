@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { INCIDENT_REGISTRY, IncidentType } from "../../../lib/domain";
-import type { Step1ValidationErrors } from "../draft-storage";
+import type { ReportMode, Step1ValidationErrors } from "../draft-storage";
 import type { EnabledIncidentsState } from "../enabled-incidents";
 import { SosStepActions } from "./SosStepActions";
 import { useI18n } from "../../../lib/i18n/I18nProvider";
@@ -23,11 +23,14 @@ import { format, pickText } from "../../../lib/i18n/locale";
 interface Step1IncidentProps {
   incidentType?: IncidentType;
   atScene?: boolean;
+  reportOnBehalfEnabled?: boolean;
+  reportMode?: ReportMode;
   /** ประเภทที่แอดมินเปิดรับแจ้งอยู่ (TF-30) — ประเภทที่ปิดไม่แสดงในกริด */
   enabledIncidents: EnabledIncidentsState;
   errors: Step1ValidationErrors;
   onSelectIncidentType: (incidentType: IncidentType) => void;
   onSelectAtScene: (atScene: boolean) => void;
+  onSelectReportMode?: (mode: ReportMode) => void;
   onNext: () => void;
 }
 
@@ -72,13 +75,18 @@ function optionClass(selected: boolean) {
 export function Step1Incident({
   incidentType,
   atScene,
+  reportOnBehalfEnabled = false,
+  reportMode,
   enabledIncidents,
   errors,
   onSelectIncidentType,
   onSelectAtScene,
+  onSelectReportMode,
   onNext,
 }: Step1IncidentProps) {
   const { t, locale } = useI18n();
+  const activeReportMode: ReportMode =
+    reportMode ?? (atScene === false ? "ON_BEHALF" : "SELF");
   return (
     <>
       {/* 1. กริดไอคอนประเภทเหตุที่เปิดรับแจ้ง (TF-50: ปุ่มสูงอย่างน้อย 56px รองรับ ?type=FLOOD) */}
@@ -154,111 +162,182 @@ export function Step1Incident({
         )}
       </section>
 
-      {/* 2. ถามก่อนว่าอยู่ที่จุดเกิดเหตุไหม (TF-50: แจ้งแทนคนอื่นไม่ได้) */}
-      <section aria-labelledby="at-scene-heading" className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 id="at-scene-heading" className={headingClass}>
-            {t.step1.atSceneHeading}
-          </h2>
-          <p className="text-text-secondary text-base">{t.step1.atSceneHint}</p>
-          {errors.atScene && (
-            <p role="alert" className="text-base font-medium text-red-600">
-              {errors.atScene}
-            </p>
-          )}
-        </div>
-
-        <div
-          role="radiogroup"
-          aria-labelledby="at-scene-heading"
-          className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-        >
-          {[
-            { value: true, label: t.step1.atSceneYes },
-            { value: false, label: t.step1.atSceneNo },
-          ].map((option) => {
-            const selected = atScene === option.value;
-            return (
-              <button
-                key={String(option.value)}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => onSelectAtScene(option.value)}
-                className={optionClass(selected)}
-              >
-                <span className="text-text-primary min-w-0 flex-1">{option.label}</span>
-                <img
-                  src={selected ? "/brand/radio-on.svg" : "/brand/radio-off.svg"}
-                  alt=""
-                  className="size-[26px] shrink-0"
-                />
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ตอบว่าไม่ได้อยู่ที่จุดเกิดเหตุ → แสดงเบอร์สายด่วนแทน ไม่สร้างเคส (TF-50) */}
-      {atScene === false ? (
-        <section
-          role="region"
-          aria-labelledby="not-at-scene-heading"
-          data-testid="not-at-scene-hotlines"
-          className="flex flex-col gap-4 rounded-[14px] border-2 border-red-600/30 bg-red-50 p-5 sm:p-6"
-        >
-          <div className="flex flex-col gap-1.5">
-            <h3 id="not-at-scene-heading" className="font-heading text-xl font-bold text-red-700">
-              {t.step1.notAtSceneTitle}
-            </h3>
-            <p className="text-text-primary text-base leading-relaxed">{t.step1.notAtSceneBody}</p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {EMERGENCY_HOTLINES.map((hotline, index) => (
-              <div
-                key={hotline.number}
-                className="border-border-default bg-bg-surface flex flex-col justify-between gap-3 rounded-[12px] border p-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-heading text-text-primary text-base font-bold">
-                      {t.step1.hotlines[index].name}
-                    </p>
-                    <p className="text-text-secondary mt-1 text-sm leading-snug">
-                      {t.step1.hotlines[index].description}
-                    </p>
-                  </div>
-                  <span
-                    className={`font-mono text-2xl font-bold tabular-nums ${
-                      hotline.urgent ? "text-red-600" : "text-primary-700"
-                    }`}
-                  >
-                    {hotline.number}
-                  </span>
-                </div>
-                <a
-                  href={`tel:${hotline.number}`}
-                  className={`font-heading flex min-h-14 items-center justify-center gap-2 rounded-full text-base font-semibold text-white transition-colors ${
-                    hotline.urgent
-                      ? "bg-red-600 hover:bg-red-600/90"
-                      : "bg-primary-600 hover:bg-primary-700"
-                  }`}
-                >
-                  <PhoneCall className="size-5 shrink-0" aria-hidden="true" />
-                  <span>{format(t.common.callNumber, { number: hotline.number })}</span>
-                </a>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : (
+      {/* 2. ใครต้องการความช่วยเหลือ (TF-101C เมื่อสวิตช์เปิด) หรืออยู่ที่จุดเกิดเหตุไหม (เดิมเมื่อสวิตช์ปิด) */}
+      {reportOnBehalfEnabled ? (
         <>
+          <section aria-labelledby="who-needs-help-heading" className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <h2 id="who-needs-help-heading" className={headingClass}>
+                {t.step1.whoNeedsHelpHeading}
+              </h2>
+              <p className="text-text-secondary text-base">{t.step1.whoNeedsHelpHint}</p>
+              {errors.atScene && (
+                <p role="alert" className="text-base font-medium text-red-600">
+                  {errors.atScene}
+                </p>
+              )}
+            </div>
+
+            <div
+              role="radiogroup"
+              aria-labelledby="who-needs-help-heading"
+              data-testid="report-mode-group"
+              className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+            >
+              {(
+                [
+                  {
+                    value: "SELF" as const,
+                    label: t.step1.reportForSelf,
+                    hint: t.step1.reportForSelfHint,
+                  },
+                  {
+                    value: "ON_BEHALF" as const,
+                    label: t.step1.reportOnBehalf,
+                    hint: t.step1.reportOnBehalfHint,
+                  },
+                ] as const
+              ).map((option) => {
+                const selected = activeReportMode === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    data-testid={`report-mode-${option.value}`}
+                    onClick={() => onSelectReportMode?.(option.value)}
+                    className={optionClass(selected)}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="text-text-primary block">{option.label}</span>
+                      <span className="text-text-secondary mt-0.5 block text-sm font-normal">
+                        {option.hint}
+                      </span>
+                    </span>
+                    <img
+                      src={selected ? "/brand/radio-on.svg" : "/brand/radio-off.svg"}
+                      alt=""
+                      className="size-[26px] shrink-0"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
           <SosStepActions
             onNext={onNext}
             mobileLabel={t.common.next}
             desktopLabel={t.step1.nextDesktop}
           />
+        </>
+      ) : (
+        <>
+          <section aria-labelledby="at-scene-heading" className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <h2 id="at-scene-heading" className={headingClass}>
+                {t.step1.atSceneHeading}
+              </h2>
+              <p className="text-text-secondary text-base">{t.step1.atSceneHint}</p>
+              {errors.atScene && (
+                <p role="alert" className="text-base font-medium text-red-600">
+                  {errors.atScene}
+                </p>
+              )}
+            </div>
+
+            <div
+              role="radiogroup"
+              aria-labelledby="at-scene-heading"
+              className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+            >
+              {[
+                { value: true, label: t.step1.atSceneYes },
+                { value: false, label: t.step1.atSceneNo },
+              ].map((option) => {
+                const selected = atScene === option.value;
+                return (
+                  <button
+                    key={String(option.value)}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => onSelectAtScene(option.value)}
+                    className={optionClass(selected)}
+                  >
+                    <span className="text-text-primary min-w-0 flex-1">{option.label}</span>
+                    <img
+                      src={selected ? "/brand/radio-on.svg" : "/brand/radio-off.svg"}
+                      alt=""
+                      className="size-[26px] shrink-0"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* ตอบว่าไม่ได้อยู่ที่จุดเกิดเหตุ → แสดงเบอร์สายด่วนแทน ไม่สร้างเคส (TF-50) */}
+          {atScene === false ? (
+            <section
+              role="region"
+              aria-labelledby="not-at-scene-heading"
+              data-testid="not-at-scene-hotlines"
+              className="flex flex-col gap-4 rounded-[14px] border-2 border-red-600/30 bg-red-50 p-5 sm:p-6"
+            >
+              <div className="flex flex-col gap-1.5">
+                <h3 id="not-at-scene-heading" className="font-heading text-xl font-bold text-red-700">
+                  {t.step1.notAtSceneTitle}
+                </h3>
+                <p className="text-text-primary text-base leading-relaxed">{t.step1.notAtSceneBody}</p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {EMERGENCY_HOTLINES.map((hotline, index) => (
+                  <div
+                    key={hotline.number}
+                    className="border-border-default bg-bg-surface flex flex-col justify-between gap-3 rounded-[12px] border p-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-heading text-text-primary text-base font-bold">
+                          {t.step1.hotlines[index].name}
+                        </p>
+                        <p className="text-text-secondary mt-1 text-sm leading-snug">
+                          {t.step1.hotlines[index].description}
+                        </p>
+                      </div>
+                      <span
+                        className={`font-mono text-2xl font-bold tabular-nums ${
+                          hotline.urgent ? "text-red-600" : "text-primary-700"
+                        }`}
+                      >
+                        {hotline.number}
+                      </span>
+                    </div>
+                    <a
+                      href={`tel:${hotline.number}`}
+                      className={`font-heading flex min-h-14 items-center justify-center gap-2 rounded-full text-base font-semibold text-white transition-colors ${
+                        hotline.urgent
+                          ? "bg-red-600 hover:bg-red-600/90"
+                          : "bg-primary-600 hover:bg-primary-700"
+                      }`}
+                    >
+                      <PhoneCall className="size-5 shrink-0" aria-hidden="true" />
+                      <span>{format(t.common.callNumber, { number: hotline.number })}</span>
+                    </a>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : (
+            <SosStepActions
+              onNext={onNext}
+              mobileLabel={t.common.next}
+              desktopLabel={t.step1.nextDesktop}
+            />
+          )}
         </>
       )}
     </>

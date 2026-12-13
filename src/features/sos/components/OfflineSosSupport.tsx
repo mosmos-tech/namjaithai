@@ -176,7 +176,15 @@ export function OfflineSosSupport() {
   if (!item) return null;
   const pending = item.status !== "sent";
   const blocked = item.status === "blocked";
-  const sms = buildSosSmsLinkFromJson(item.body, SMS_GATEWAY_NUMBER);
+  let isOnBehalfQueued = false;
+  try {
+    isOnBehalfQueued = Boolean(
+      (JSON.parse(item.body ?? "{}") as { onBehalf?: unknown }).onBehalf,
+    );
+  } catch {
+    isOnBehalfQueued = false;
+  }
+  const sms = isOnBehalfQueued ? null : buildSosSmsLinkFromJson(item.body, SMS_GATEWAY_NUMBER);
   const button =
     "flex min-h-14 w-full items-center justify-center rounded-xl px-5 py-3 text-center text-lg font-semibold";
 
@@ -211,15 +219,19 @@ export function OfflineSosSupport() {
                     {o.call1784}
                   </a>
                 </div>
-                <a
-                  className={`${button} border-2 border-red-700 bg-white text-red-900`}
-                  href={sms.href}
-                >
-                  {o.sendBySms}
-                </a>
-                <p className="-mt-3 text-sm text-red-950">
-                  {sms.toSystem ? o.smsToSystemHint : o.smsToContactHint}
-                </p>
+                {sms && (
+                  <>
+                    <a
+                      className={`${button} border-2 border-red-700 bg-white text-red-900`}
+                      href={sms.href}
+                    >
+                      {o.sendBySms}
+                    </a>
+                    <p className="-mt-3 text-sm text-red-950">
+                      {sms.toSystem ? o.smsToSystemHint : o.smsToContactHint}
+                    </p>
+                  </>
+                )}
                 <button
                   className={`${button} border-2 border-red-700 bg-white text-red-900 disabled:opacity-60`}
                   disabled={busy}
@@ -274,15 +286,19 @@ export function OfflineSosSupport() {
                 >
                   {busy ? o.retrying : o.retry}
                 </button>
-                <a
-                  className={`${button} border-2 border-orange-700 bg-white text-orange-900`}
-                  href={sms.href}
-                >
-                  {o.sendBySms}
-                </a>
-                <p className="-mt-3 text-sm text-orange-950">
-                  {sms.toSystem ? o.smsToSystemHint : o.smsToContactHint}
-                </p>
+                {sms && (
+                  <>
+                    <a
+                      className={`${button} border-2 border-orange-700 bg-white text-orange-900`}
+                      href={sms.href}
+                    >
+                      {o.sendBySms}
+                    </a>
+                    <p className="-mt-3 text-sm text-orange-950">
+                      {sms.toSystem ? o.smsToSystemHint : o.smsToContactHint}
+                    </p>
+                  </>
+                )}
                 <div className="grid grid-cols-2 gap-3">
                   <a className={`${button} bg-red-700 text-white`} href="tel:1669">
                     {t.call1669}

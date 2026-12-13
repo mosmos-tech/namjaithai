@@ -26,7 +26,7 @@ const created: CreateSosCaseResult = {
   },
 };
 
-function duplicate(matchReason: "SAME_PHONE" | "BOTH" | "NEARBY_50M"): CreateSosCaseResult {
+function duplicate(matchReason: "SAME_PHONE" | "BOTH" | "NEARBY"): CreateSosCaseResult {
   return {
     status: 409,
     body: {
@@ -125,7 +125,7 @@ describe("TF-36 รับ SMS SOS", () => {
   });
 
   it("เคสใกล้กันแต่คนละเบอร์: สร้างเคสใหม่ (ระบบติดป้ายอาจซ้ำให้แอดมิน)", async () => {
-    const t = setup({ results: [duplicate("NEARBY_50M"), created] });
+    const t = setup({ results: [duplicate("NEARBY"), created] });
     await expect(t.run()).resolves.toMatchObject({ body: { result: "CREATED" } });
     expect(t.createCase.mock.calls[1][0].rawBody).toMatchObject({ duplicateAction: "CREATE_NEW" });
   });
