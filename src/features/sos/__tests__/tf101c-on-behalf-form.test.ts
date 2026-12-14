@@ -106,6 +106,8 @@ describe("TF-101C: ADMIN_AREA schema, LocationSource, NEARBY rename", () => {
         victimName: "สมศรี",
         relationship: "แม่",
       },
+      // TF-101E: ความยินยอมบุคคลที่สามบังคับที่เซิร์ฟเวอร์
+      thirdPartyConsent: true,
       consent: true,
       healthConsent: true,
     });
@@ -148,6 +150,8 @@ describe("TF-101C: ADMIN_AREA schema, LocationSource, NEARBY rename", () => {
       name: "สมชาย",
       phone: "0812345678",
       onBehalf: { victimName: "สมศรี", relationship: "แม่" },
+      // TF-101E: ความยินยอมบุคคลที่สามบังคับที่เซิร์ฟเวอร์
+      thirdPartyConsent: true,
       consent: true,
       healthConsent: true,
     });
@@ -454,6 +458,8 @@ describe("TF-101C: handleCreateSosCase ADMIN_AREA and 403 flag code", () => {
       victimName: "สมศรี",
       relationship: "แม่",
     },
+    // TF-101E: ความยินยอมบุคคลที่สามบังคับที่เซิร์ฟเวอร์
+    thirdPartyConsent: true,
     consent: true,
     healthConsent: true,
     reporterLocale: "en",

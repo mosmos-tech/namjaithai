@@ -11,6 +11,8 @@ import {
   duplicateOptionsFor,
   formatAdminDuplicateNotice,
   SMS_CONSENT_VERSION,
+  ON_BEHALF_CONSENT_VERSION,
+  WEB_CONSENT_VERSION,
   type SosFormData,
   type CaseStatus,
   type TriageReason,
@@ -388,7 +390,13 @@ export async function handleCreateSosCase(params: {
     canSelfEvacuate: selfEvacuateUnknown ? "UNKNOWN" : effectiveCanSelfEvacuate,
     accuracyM: accuracyForLocationSource(answers.locationSource, answers.accuracyM),
     // TF-36: คนพิมพ์ SMS เองไม่เคยเห็นหน้ายินยอมของฟอร์ม จึงบันทึกฉบับของช่องทาง SMS แยก
-    consentVersion: channel === "SMS" ? SMS_CONSENT_VERSION : "2026-11-06",
+    // TF-101E: แจ้งแทนยินยอมเพิ่มเรื่องข้อมูลบุคคลที่สาม จึงบันทึกฉบับแยก
+    consentVersion:
+      channel === "SMS"
+        ? SMS_CONSENT_VERSION
+        : answers.onBehalf
+          ? ON_BEHALF_CONSENT_VERSION
+          : WEB_CONSENT_VERSION,
     ...(channel === "SMS" ? { channel: "SMS" as const } : {}),
     urgency: triage.level,
     triageReasons: triage.reasons,

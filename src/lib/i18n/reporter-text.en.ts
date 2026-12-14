@@ -326,7 +326,7 @@ export const REPORTER_TEXT_EN: ReporterText = {
     compressedSize: "Compressed size: {size} (from {original})",
     removePhoto: "Remove photo {name}",
     consentBefore: "I consent to the use of my information to provide help, under the",
-    privacyPolicy: "privacy policy (in Thai)",
+    privacyPolicy: "privacy policy",
     healthConsent: "I consent to the use of health information to provide help",
     cannotSubmit: "Cannot send yet. Please check your information:",
     mustFix: "Please fix: {items}",
@@ -651,7 +651,7 @@ export const REPORTER_TEXT_EN: ReporterText = {
     footerNotGov: "A volunteer coordination system, not a government agency",
     footerEmergency: "In an emergency call 1669 or 1784 (Tourist Police 1155)",
     footerUnits: "Rescue units",
-    footerPrivacy: "Privacy policy (in Thai)",
+    footerPrivacy: "Privacy policy",
     footerCopyright:
       "© {yearCE} Namjaithai SOS — all information in this system is used only to provide emergency help",
   },

@@ -38,6 +38,8 @@ select lives_ok($$select * from public.create_sos_case('tf101b-unknown',
       'triageReasons', '["CANNOT_SELF_EVACUATE","ANSWER_UNKNOWN","WATER_LEVEL_UNKNOWN"]'::jsonb,
       'sensitive', '{"dangerSignsUnknown":true}'::jsonb,
       'locationSource', 'MANUAL_PIN',
+      -- TF-101E: ความยินยอมบุคคลที่สามบังคับที่เซิร์ฟเวอร์
+      'consentVersion', '2026-12-14-ON-BEHALF', 'thirdPartyConsent', true,
       'onBehalf', '{"victimName":"ยาย","relationship":"หลาน"}'::jsonb)), 100)$$,
   'เคสแจ้งแทนที่ตอบ ไม่ทราบ สร้างได้');
 select is((select details ->> 'canSelfEvacuate' from public.cases where idempotency_key = 'tf101b-unknown'),
