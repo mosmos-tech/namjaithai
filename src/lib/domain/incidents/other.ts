@@ -82,4 +82,10 @@ export const other: IncidentDefinition = {
       source: OTHER_OFFICIAL_SOURCE,
     },
   ],
+  // TF-112: แถบสัญญาณอันตรายให้โทรเบอร์นี้ก่อน
+  dangerHotline: {
+    number: "1669",
+    callFirst: { th: "โทรกู้ชีพก่อน", en: "call 1669 (emergency medical) first" },
+    // รอผู้ตรวจ TF-73 ยืนยัน: สัญญาณอันตรายสากล (หมดสติ ไม่หายใจ ฯลฯ) — เอกสารของประเภทนี้ไม่ระบุเบอร์ตรงๆ
+  },
 };

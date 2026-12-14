@@ -81,8 +81,10 @@ export const REPORTER_TEXT_TH = {
       "ชื่อ เบอร์โทร และส่งคำขอ",
     ],
     call1669Label: "โทรสายด่วนกู้ชีพ 1669",
-    dangerBarLabel: "มีสัญญาณอันตราย โทร 1669 ทันที",
-    dangerBarText: "มีสัญญาณอันตราย โทรกู้ชีพก่อน แล้วค่อยกรอกต่อ",
+    // TF-112: เบอร์และคำ "โทร…ก่อน" มาจากทะเบียนเหตุตามประเภท (dangerHotlineFor)
+    dangerBarLabel: "มีสัญญาณอันตราย โทร {number} ทันที",
+    dangerBarText: "มีสัญญาณอันตราย {callFirst} แล้วค่อยกรอกต่อ",
+    dangerBarCall: "โทร {number}",
     successTitle: "ส่งคำขอความช่วยเหลือสำเร็จ",
     successTrackLink: "ดูรายละเอียดการแจ้งและติดตามเคส",
     photoPendingError:

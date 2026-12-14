@@ -42,8 +42,9 @@ export const REPORTER_TEXT_EN: ReporterText = {
       "Name, phone number, and send",
     ],
     call1669Label: "Call the 1669 emergency medical hotline",
-    dangerBarLabel: "Danger signs — call 1669 now",
-    dangerBarText: "Danger signs: call 1669 first, then continue filling in the form",
+    dangerBarLabel: "Danger signs — call {number} now",
+    dangerBarText: "Danger signs: {callFirst}, then continue filling in the form",
+    dangerBarCall: "Call {number}",
     successTitle: "Your request for help was sent",
     successTrackLink: "View your request and track the case",
     photoPendingError:

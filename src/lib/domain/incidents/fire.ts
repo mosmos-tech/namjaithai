@@ -77,4 +77,11 @@ export const fire: IncidentDefinition = {
       source: FIRE_OFFICIAL_SOURCE,
     },
   ],
+  // TF-112: แถบสัญญาณอันตรายให้โทรเบอร์นี้ก่อน
+  dangerHotline: {
+    number: "199",
+    callFirst: { th: "โทรดับเพลิงก่อน", en: "call 199 (fire service) first" },
+    // เทศบาลตำบลบ้านเดื่อ (งานป้องกันและบรรเทาสาธารณภัย) หน้าแจ้งเหตุไฟไหม้: "หากเป็นเหตุฉุกเฉินเร่งด่วน กรุณาโทร 199"
+    source: "https://tumbonbanduea.go.th/frontpage/eservice/f/fire_report",
+  },
 };

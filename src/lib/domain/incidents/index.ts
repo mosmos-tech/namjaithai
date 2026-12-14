@@ -32,6 +32,15 @@ export const INCIDENT_REGISTRY: Record<IncidentType, IncidentDefinition> = {
 /** ลำดับที่แสดงในกริดเลือกประเภท (OTHER อยู่ท้ายเสมอ) — ตรงกับ incident_types.sort_order */
 export const INCIDENT_TYPE_ORDER: IncidentType[] = Object.values(IncidentType);
 
+/**
+ * TF-112: เบอร์ที่แถบ "มีสัญญาณอันตราย" ให้โทรก่อนตามประเภทเหตุ
+ * ยังไม่เลือกประเภท (หรือประเภทที่ไม่รู้จัก) = เบอร์ของประเภท "อื่นๆ" (1669 กู้ชีพ — พฤติกรรมเดิมก่อน TF-112)
+ */
+export function dangerHotlineFor(type: IncidentType | null | undefined) {
+  return (type && INCIDENT_REGISTRY[type] ? INCIDENT_REGISTRY[type] : INCIDENT_REGISTRY.OTHER)
+    .dangerHotline;
+}
+
 /** The listed capabilities are alternatives; incidents without a requirement are open to all. */
 export function canUnitHandle(
   type: IncidentType,

@@ -793,7 +793,7 @@ export function SosWizard() {
 
       <div className="min-w-0 flex-1">
         {/* TF-55: ติ๊กสัญญาณอันตรายแล้วแถบโทรค้างบนสุดทุกขั้น */}
-        {(draft.dangerSigns?.length ?? 0) > 0 && <DangerCallBar />}
+        {(draft.dangerSigns?.length ?? 0) > 0 && <DangerCallBar incidentType={draft.incidentType} />}
         <SosTopBar onBack={goToPrevStep} />
         <SosProgressSegments currentStep={draft.currentStep} />
 
