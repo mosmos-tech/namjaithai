@@ -29,6 +29,7 @@ import {
   type RescueRadiusM,
   type UnitCapability,
   type UserRole,
+  LANDMARK_NOT_PROVIDED,
 } from "@/lib/domain";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -976,12 +977,11 @@ function CaseDetailSheet({
         </p>
       )}
 
-      {item.landmark && (
-        <p className="text-text-primary text-base">
-          <span className="text-text-secondary font-medium">จุดสังเกต: </span>
-          {item.landmark}
-        </p>
-      )}
+      {/* TF-113: จุดสังเกตไม่บังคับ — ไม่ได้ระบุก็บอกตรงๆ */}
+      <p className="text-text-primary text-base">
+        <span className="text-text-secondary font-medium">จุดสังเกต: </span>
+        {item.landmark || LANDMARK_NOT_PROVIDED}
+      </p>
 
       {item.area && <p className="text-text-secondary text-sm">{item.area}</p>}
 

@@ -80,11 +80,11 @@ export const step2Schema = z.object({
   province: z.string().optional(),
   district: z.string().optional(),
   subdistrict: z.string().optional(),
-  // landmark บังคับและ trim ก่อนตรวจ — ป้องกันส่งช่องว่างเปล่า
+  // TF-113: จุดสังเกตไม่บังคับ (ส่งช้าตอนอันตราย) — trim แล้ว ว่าง = ไม่ระบุ (ฐานข้อมูลเก็บ null)
   landmark: z
-    .string({ error: "กรุณาระบุจุดสังเกต" })
-    .transform((s) => s.trim())
-    .pipe(z.string().min(1, "กรุณาระบุจุดสังเกต")),
+    .string()
+    .optional()
+    .transform((s) => s?.trim() || undefined),
 });
 
 // ── ขั้น 3: ผู้ติดค้าง ───────────────────────────────────────────────────────

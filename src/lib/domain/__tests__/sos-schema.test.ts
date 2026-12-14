@@ -90,8 +90,11 @@ describe("step2Schema — ขอบเขตประเทศไทย", () => 
     if (r.success) expect(r.data.landmark).toBe("หน้าวัด");
   });
 
-  it("landmark เป็นช่องว่างล้วน ไม่ผ่าน", () => {
-    expect(step2Schema.safeParse({ lat: 13.75, lng: 100.52, landmark: "   " }).success).toBe(false);
+  // TF-113: จุดสังเกตไม่บังคับ (เปลี่ยนการออกแบบ) — ช่องว่างล้วน = ไม่ระบุ (ฐานข้อมูลเก็บ null)
+  it("landmark เป็นช่องว่างล้วน ผ่านและถือว่าไม่ระบุ", () => {
+    const r = step2Schema.safeParse({ lat: 13.75, lng: 100.52, landmark: "   " });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.landmark).toBeUndefined();
   });
 });
 

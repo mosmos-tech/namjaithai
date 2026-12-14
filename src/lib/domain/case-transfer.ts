@@ -98,7 +98,7 @@ export type IncomingTransfer = {
   urgency: "RED" | "YELLOW" | "GREEN";
   province: string | null;
   district: string | null;
-  landmark: string;
+  landmark: string | null;
   from_unit_name: string;
   to_unit_name: string;
   missing_capabilities: UnitCapability[];

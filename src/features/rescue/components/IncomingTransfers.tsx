@@ -8,6 +8,7 @@ import {
   INCIDENT_REGISTRY,
   urgencyLabel,
   type IncomingTransfer,
+  landmarkText,
 } from "../../../lib/domain";
 import { useHydrated } from "../../../lib/use-hydrated";
 import { acceptTransfer } from "../actions";
@@ -54,7 +55,10 @@ export function IncomingTransfers({ transfers }: { transfers: IncomingTransfer[]
             <span>· {urgencyLabel[item.urgency]}</span>
           </p>
           <p className="break-words">
-            {[item.district, item.province, item.landmark].filter(Boolean).join(" · ")}
+            {/* TF-113: ไม่ได้ระบุจุดสังเกตก็บอกตรงๆ */}
+            {[item.district, item.province, item.landmark || landmarkText(null)]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
           <p>
             จากหน่วย {item.from_unit_name} · ต้องใช้:{" "}

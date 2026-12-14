@@ -35,6 +35,7 @@ import {
   type PendingTransfer,
   type UnitCapability,
   type Urgency,
+  landmarkText,
 } from "@/lib/domain";
 
 export const metadata: Metadata = {
@@ -60,7 +61,7 @@ type CaseRow = {
   province: string | null;
   district: string | null;
   subdistrict: string | null;
-  landmark: string;
+  landmark: string | null;
   details: Record<string, unknown>;
   reporter_locale: "th" | "en";
   reported_on_behalf: boolean;
@@ -253,7 +254,8 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         />
         <CaseAssignment caseId={item.id} version={item.version} options={(assignmentOptions.data ?? []) as AssignmentOption[]} />
         <p className="break-words">
-          {[item.subdistrict, item.district, item.province, item.landmark]
+          {/* TF-113: ไม่ได้ระบุจุดสังเกตก็บอกตรงๆ */}
+          {[item.subdistrict, item.district, item.province, item.landmark || landmarkText(null)]
             .filter(Boolean)
             .join(" · ")}
         </p>

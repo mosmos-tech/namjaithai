@@ -27,7 +27,7 @@ type RescueCaseRpcRow = {
   province: string | null;
   district: string | null;
   subdistrict: string | null;
-  landmark: string;
+  landmark: string | null;
   adults: number | null;
   elderly: number | null;
   bedridden: number | null;
@@ -59,7 +59,7 @@ export type RescueCase = {
   accuracyM: number | null;
   locationSource: string | null;
   area: string;
-  landmark: string;
+  landmark: string | null;
   people: { adults: number; elderly: number; bedridden: number; children: number; pets: number };
   // TF-59: แท็กความสามารถที่ต้องใช้ (คำขอส่งต่อหมดเวลา)
   requiredCapabilities: string[];

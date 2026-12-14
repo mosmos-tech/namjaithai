@@ -18,6 +18,7 @@ import {
   type RescueRadiusM,
   type UnitCapability,
   type UserRole,
+  landmarkText,
 } from "@/lib/domain";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -431,7 +432,8 @@ function RescueCaseCard({ item, now }: { item: RescueCase; now: number }) {
       </div>
 
       <p className="text-text-secondary text-base break-words">
-        {[item.area, item.landmark].filter(Boolean).join(" · ")}
+        {/* TF-113: ไม่ได้ระบุจุดสังเกตก็บอกตรงๆ */}
+        {[item.area, item.landmark || landmarkText(null)].filter(Boolean).join(" · ")}
       </p>
 
       {item.status === CaseStatus.NEW && (

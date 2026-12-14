@@ -37,6 +37,14 @@ export const RESCUE_CASE_PAGE_SIZE = 100;
 // รอกดรับเกินนี้ เวลารอเปลี่ยนเป็นสีแดง
 export const LONG_WAIT_MS = 60 * 60 * 1000;
 
+/** TF-113: จุดสังเกตไม่บังคับ — ไม่ได้ระบุ (null/ว่าง) แสดงข้อความนี้แทนบนหน้ากู้ภัย/แอดมิน */
+export const LANDMARK_NOT_PROVIDED = "ไม่ได้ระบุ";
+
+/** "จุดสังเกต: …" สำหรับหน้ากู้ภัย/แอดมิน — ไม่ได้ระบุก็บอกตรงๆ ไม่ซ่อน */
+export function landmarkText(landmark: string | null | undefined): string {
+  return `จุดสังเกต: ${landmark?.trim() || LANDMARK_NOT_PROVIDED}`;
+}
+
 /** "รอมาแล้ว 2 ชม. 15 นาที" — ใช้กับเคสที่ยังไม่มีคนรับ */
 export function formatWaitDuration(ms: number): string {
   const totalMinutes = Math.max(0, Math.floor(ms / 60_000));

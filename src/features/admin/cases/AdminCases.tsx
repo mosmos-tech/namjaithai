@@ -6,6 +6,7 @@ import {
   formatRevealedContacts,
   UNKNOWN_PROXY_ANSWER_LABEL,
   type RevealedContactInput,
+  landmarkText,
 } from "@/lib/domain";
 import { LocationAccuracyBadge } from "@/features/rescue/components/LocationAccuracyBadge";
 import { OnBehalfBadge } from "@/features/rescue/components/OnBehalfBadge";
@@ -19,7 +20,7 @@ type Case = {
   created_at: string;
   province: string | null;
   district: string | null;
-  landmark: string;
+  landmark: string | null;
   assigned_unit_id: string | null;
   assigned_rescuer_id: string | null;
   duplicate_of_case_id: string | null;
@@ -264,7 +265,8 @@ export function AdminCases() {
                 reportedOnBehalf={selected.reported_on_behalf}
               />
               <p>
-                {selected.landmark} · {selected.incident_type}
+                {/* TF-113: ไม่ได้ระบุจุดสังเกตก็บอกตรงๆ */}
+                {selected.landmark || landmarkText(null)} · {selected.incident_type}
               </p>
               <p>สถานะ: {status[selected.status] ?? selected.status}</p>
               {formatCanSelfEvacuate(selected.details?.canSelfEvacuate) && (

@@ -451,8 +451,9 @@ export interface Step3ValidationErrors {
 
 /**
  * ตรวจสอบข้อมูลขั้นที่ 3 (พิกัดและจุดสังเกต) ด้วย step2Schema จาก src/lib/domain
- * - โหมดปกติ: พิกัด (lat, lng) ต้องอยู่ในขอบเขตประเทศไทย + จุดสังเกตบังคับ
- * - โหมดแจ้งแทน (TF-101C): บังคับเลือกตำบล (6 หลัก) + ปักหมุดเอง (MANUAL_PIN) หรือจุดกลางตำบลตอนออฟไลน์ (ADMIN_AREA) + จุดสังเกต
+ * - โหมดปกติ: พิกัด (lat, lng) ต้องอยู่ในขอบเขตประเทศไทย
+ * - โหมดแจ้งแทน (TF-101C): บังคับเลือกตำบล (6 หลัก) + ปักหมุดเอง (MANUAL_PIN) หรือจุดกลางตำบลตอนออฟไลน์ (ADMIN_AREA)
+ * - TF-113: จุดสังเกตไม่บังคับทั้งสองโหมด (ช่องยังชวนกรอก)
  */
 export function validateStep3Draft(
   draft: Pick<
@@ -508,10 +509,7 @@ export function validateStep3Draft(
       errors.missingSummary.push(t.v.sumLocation);
     }
 
-    if (!draft.landmark || draft.landmark.trim().length === 0) {
-      errors.landmark = t.v.landmarkRequired;
-      errors.missingSummary.push(t.v.sumLandmark);
-    }
+    // TF-113: จุดสังเกตไม่บังคับ (แจ้งแทนก็ส่งได้โดยไม่กรอก)
 
     return {
       valid: errors.missingSummary.length === 0,
@@ -573,10 +571,7 @@ export function validateStep3Draft(
     errors.missingSummary.push(t.v.sumAddress);
   }
 
-  if (!draft.landmark || draft.landmark.trim().length === 0) {
-    errors.landmark = t.v.landmarkRequired;
-    errors.missingSummary.push(t.v.sumLandmark);
-  }
+  // TF-113: จุดสังเกตไม่บังคับ — ไม่ตรวจว่าต้องกรอก
 
   return {
     valid: false,
@@ -1791,7 +1786,8 @@ export async function submitSosDraft(
       province: nextDraft.province,
       district: nextDraft.district,
       subdistrict: nextDraft.subdistrict,
-      landmark: nextDraft.landmark,
+      // TF-113: ไม่กรอก = ไม่ส่ง (ฐานข้อมูลเก็บ null กู้ภัยเห็น "ไม่ได้ระบุ")
+      landmark: nextDraft.landmark || undefined,
       adults: nextDraft.adults,
       elderly: nextDraft.elderly,
       bedridden: nextDraft.bedridden,

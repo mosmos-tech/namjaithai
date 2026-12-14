@@ -722,7 +722,8 @@ export function Step3Location({
             >
               <span className="lg:hidden">{t.step3.landmarkMobile}</span>
               <span className="hidden lg:inline">{t.step3.landmarkDesktop}</span>{" "}
-              <span className="text-red-600">*</span>
+              {/* TF-113: ไม่บังคับ (เดิมมี * สีแดง) */}
+              <span className="text-text-secondary font-normal">{t.step3.landmarkOptional}</span>
             </label>
             <div
               className={`flex min-h-[110px] w-full items-start gap-3 rounded-[12px] px-4 py-3 transition-shadow lg:min-h-[60px] lg:items-center ${
@@ -1160,7 +1161,7 @@ export function Step3Location({
           </div>
         </div>
 
-        {/* ช่องจุดสังเกต (บังคับ) */}
+        {/* ช่องจุดสังเกต (TF-113 ไม่บังคับ) */}
         <div className="flex flex-col gap-2.5">
           <label
             htmlFor="sos-landmark"
@@ -1169,7 +1170,8 @@ export function Step3Location({
             <span className="lg:hidden">{t.step3.landmarkMobile}</span>
             <span className="hidden lg:inline">
               {t.step3.landmarkDesktop}
-            </span>
+            </span>{" "}
+            <span className="text-text-secondary font-normal">{t.step3.landmarkOptional}</span>
           </label>
           <div
             className={`flex min-h-[120px] w-full items-start gap-3 rounded-[12px] px-5 py-4 transition-shadow lg:min-h-[60px] lg:items-center ${
