@@ -167,6 +167,18 @@ export interface WaitingAdvice {
   source: string;
 }
 
+/**
+ * TF-112: เบอร์ที่แถบแดง "มีสัญญาณอันตราย" ให้โทรก่อน (DangerCallBar) — ที่เดียวต่อประเภทเหตุ
+ * number ต้องอยู่ในรายการสายด่วนของเว็บ · source = เอกสารรัฐที่ระบุเบอร์นี้ตรงๆ (ตรวจแล้ว)
+ * ไม่มี source = เอกสารยังไม่ระบุตรงๆ "รอผู้ตรวจ TF-73 ยืนยัน" (docs/incident-content-review.md)
+ */
+export interface DangerHotline {
+  number: string;
+  /** ต่อท้าย "มีสัญญาณอันตราย …" เช่น "โทรกู้ชีพก่อน" */
+  callFirst: LocalizedText;
+  source?: string;
+}
+
 export interface IncidentDefinition {
   code: IncidentType;
   label: LocalizedText;
@@ -180,6 +192,8 @@ export interface IncidentDefinition {
   dangerSigns: DangerSign[];
   needs: Need[];
   waitingAdvice: WaitingAdvice[];
+  /** TF-112: เบอร์ที่แถบสัญญาณอันตรายให้โทรก่อน */
+  dangerHotline: DangerHotline;
 }
 
 /**

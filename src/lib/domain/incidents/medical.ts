@@ -74,4 +74,11 @@ export const medical: IncidentDefinition = {
       source: MEDICAL_OFFICIAL_SOURCE,
     },
   ],
+  // TF-112: แถบสัญญาณอันตรายให้โทรเบอร์นี้ก่อน
+  dangerHotline: {
+    number: "1669",
+    callFirst: { th: "โทรกู้ชีพก่อน", en: "call 1669 (emergency medical) first" },
+    // กรมควบคุมโรค แนวทางเฝ้าระวังภัยสุขภาพในโรงเรียน ขั้นตอนที่ 4: "โทรแจ้ง 1669 แจ้งว่ามีคนหมดสติ ไม่หายใจ"
+    source: "https://www.ddc.moph.go.th/uploads/publish/1666520250113085031.pdf",
+  },
 };

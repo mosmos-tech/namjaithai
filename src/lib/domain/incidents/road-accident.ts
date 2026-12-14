@@ -67,4 +67,11 @@ export const roadAccident: IncidentDefinition = {
       source: ROAD_ACCIDENT_OFFICIAL_SOURCE,
     },
   ],
+  // TF-112: แถบสัญญาณอันตรายให้โทรเบอร์นี้ก่อน
+  dangerHotline: {
+    number: "1669",
+    callFirst: { th: "โทรกู้ชีพก่อน", en: "call 1669 (emergency medical) first" },
+    // กรมควบคุมโรค สคร.7: "ขอให้โทรแจ้งขอความช่วยเหลือจากทีมแพทย์กู้ชีพ โทร 1669"
+    source: "https://ddc.moph.go.th/odpc7/news.php?deptcode=odpc7&news=23085",
+  },
 };

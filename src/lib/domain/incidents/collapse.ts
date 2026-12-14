@@ -96,4 +96,10 @@ export const collapse: IncidentDefinition = {
       source: COLLAPSE_OFFICIAL_SOURCE,
     },
   ],
+  // TF-112: แถบสัญญาณอันตรายให้โทรเบอร์นี้ก่อน
+  dangerHotline: {
+    number: "1669",
+    callFirst: { th: "โทรกู้ชีพก่อน", en: "call 1669 (emergency medical) first" },
+    // รอผู้ตรวจ TF-73 ยืนยัน: เอกสารไม่ระบุเบอร์ของอาคารถล่มตรงๆ และควรเป็น 199 (ดับเพลิงและกู้ภัย) หรือแสดงทั้งสองเบอร์
+  },
 };

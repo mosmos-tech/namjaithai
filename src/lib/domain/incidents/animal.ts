@@ -78,4 +78,11 @@ export const animal: IncidentDefinition = {
       source: ANIMAL_OFFICIAL_SOURCE,
     },
   ],
+  // TF-112: แถบสัญญาณอันตรายให้โทรเบอร์นี้ก่อน
+  dangerHotline: {
+    number: "1669",
+    callFirst: { th: "โทรกู้ชีพก่อน", en: "call 1669 (emergency medical) first" },
+    // กรมควบคุมโรค สคร.3: "หากพบงูหรือสัตว์มีพิษเข้าบ้าน … โทร … 199 หรือหากได้รับบาดเจ็บให้โทร 1669"
+    source: "https://ddc.moph.go.th/odpc3/news.php?deptcode=odpc3&news=29303",
+  },
 };
