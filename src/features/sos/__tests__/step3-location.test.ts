@@ -141,12 +141,12 @@ describe("TF-09: ฟอร์ม SOS ขั้นพิกัดและที�
     expect(pinnedBanner?.tone).toBe("success");
     expect(pinnedBanner?.desktopText).toContain("ปักหมุดตำแหน่งแล้ว");
 
-    // ถ้ายังไม่กรอกจุดสังเกต (บังคับ) จะยังไม่ผ่านการตรวจสอบขั้นตำแหน่ง
+    // TF-113: จุดสังเกตไม่บังคับ (เปลี่ยนการออกแบบ): ไม่กรอกจุดสังเกตก็ผ่านขั้นตำแหน่งได้เมื่อปักหมุดแล้ว
     const missingLandmarkCheck = validateStep3Draft(pinnedDraft);
-    expect(missingLandmarkCheck.valid).toBe(false);
+    expect(missingLandmarkCheck.valid).toBe(true);
     expect(missingLandmarkCheck.errors.location).toBeUndefined();
-    expect(missingLandmarkCheck.errors.landmark).toBeDefined();
-    expect(missingLandmarkCheck.errors.missingSummary).toEqual(["จุดสังเกต"]);
+    expect(missingLandmarkCheck.errors.landmark).toBeUndefined();
+    expect(missingLandmarkCheck.errors.missingSummary).toEqual([]);
 
     // เมื่อกรอกจุดสังเกตแล้ว ผ่านการตรวจสอบขั้นตำแหน่งทันทีแม้ไม่ได้เปิด GPS
     const completedStep2 = {

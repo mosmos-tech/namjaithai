@@ -21,7 +21,7 @@ describe("sosSchema — ข้อความ error เป็นภาษาไ�
     expect(fieldErrors.canSelfEvacuate).toEqual(["กรุณาตอบว่าออกจากที่นั่นเองได้ไหม"]);
     expect(fieldErrors.waterLevel).toBeUndefined(); // ไม่บังคับ
     expect(fieldErrors.lat).toEqual(["กรุณาระบุตำแหน่ง (พิกัด)"]);
-    expect(fieldErrors.landmark).toEqual(["กรุณาระบุจุดสังเกต"]);
+    expect(fieldErrors.landmark).toBeUndefined(); // ไม่บังคับ — TF-113: จุดสังเกตไม่บังคับ (เปลี่ยนการออกแบบ)
     expect(fieldErrors.phone).toEqual(["กรุณาระบุเบอร์โทรศัพท์"]);
   });
 

@@ -83,7 +83,8 @@ export function buildSosSmsLink(
     };
   }
   const text = located
-    ? `ขอความช่วยเหลือฉุกเฉิน พิกัด ${input.lat},${input.lng} จุดสังเกต ${input.landmark ?? ""} โทรกลับ ${input.phone ?? ""}`
+    ? // TF-113: จุดสังเกตไม่บังคับ — ไม่กรอกก็ไม่ใส่คำว่า "จุดสังเกต" ค้างไว้เปล่าๆ
+      `ขอความช่วยเหลือฉุกเฉิน พิกัด ${input.lat},${input.lng}${input.landmark?.trim() ? ` จุดสังเกต ${input.landmark.trim()}` : ""} โทรกลับ ${input.phone ?? ""}`
     : "ขอความช่วยเหลือฉุกเฉิน กรุณาติดต่อกลับ";
   return { href: `sms:?body=${encodeURIComponent(text)}`, toSystem: false };
 }

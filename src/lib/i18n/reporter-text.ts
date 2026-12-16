@@ -244,6 +244,8 @@ export const REPORTER_TEXT_TH = {
     landmarkDesktop: "จุดสังเกต (สำคัญมากเมื่อป้ายบ้านจมน้ำ)",
     landmarkPlaceholder: "เช่น บ้านหลังคาสีแดง 2 ชั้น ตรงข้ามศาลาวัด",
     landmarkHint: "บอกสิ่งที่มองเห็นได้จากเรือ เช่น สีหลังคา ต้นไม้ใหญ่ วัด",
+    // TF-113: จุดสังเกตไม่บังคับ
+    landmarkOptional: "(ไม่บังคับ)",
     cannotContinue: "ยังไปขั้นถัดไปไม่ได้:",
     pleaseProvide: "กรุณาระบุ{item}",
     nextDesktop: "ถัดไป: สิ่งที่ต้องการ",

@@ -151,11 +151,10 @@ describe("handleCreateSosCase (TF-12)", () => {
     expect(result.status).toBe(400);
     if (result.status !== 400) throw new Error("Expected 400");
 
-    expect(result.body.fields).toEqual(
-      expect.arrayContaining(["lat", "lng", "landmark", "name", "phone"]),
-    );
+    // TF-113: จุดสังเกตไม่บังคับ (เปลี่ยนการออกแบบ): landmark ไม่อยู่ในรายการช่องที่ขาดแล้ว
+    expect(result.body.fields).toEqual(expect.arrayContaining(["lat", "lng", "name", "phone"]));
     expect(result.body.fieldErrors.waterLevel).toBeUndefined();
-    expect(result.body.fieldErrors.landmark).toBeDefined();
+    expect(result.body.fieldErrors.landmark).toBeUndefined();
     expect(result.body.fieldErrors.phone).toBeDefined();
     expect(rpc).not.toHaveBeenCalled();
   });

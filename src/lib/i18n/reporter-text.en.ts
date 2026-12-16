@@ -215,6 +215,7 @@ export const REPORTER_TEXT_EN: ReporterText = {
     landmarkDesktop: "Landmark (very important when house signs are under water)",
     landmarkPlaceholder: "e.g. 2-storey house with a red roof, opposite the temple hall",
     landmarkHint: "Describe what can be seen from a boat, e.g. roof color, a big tree, a temple",
+    landmarkOptional: "(optional)",
     cannotContinue: "You cannot go to the next step yet:",
     pleaseProvide: "Please provide: {item}",
     nextDesktop: "Next: What you need",

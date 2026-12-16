@@ -14,6 +14,7 @@ import {
   RESCUER_NEXT_STATUS,
   type IncidentType,
   type Urgency,
+  landmarkText,
 } from "../../../lib/domain";
 import { addCaseNote, advanceCaseStatus } from "../actions";
 import { caseNavigationUrl } from "../start-route";
@@ -31,7 +32,7 @@ export type MyTask = {
   urgency: Urgency;
   lat: number;
   lng: number;
-  landmark: string;
+  landmark: string | null;
   district: string | null;
   province: string | null;
   reported_on_behalf?: boolean;
@@ -120,7 +121,8 @@ export function MyTaskCard({ task }: { task: MyTask }) {
             {INCIDENT_REGISTRY[task.incident_type]?.label.th}
             {area && ` · ${area}`}
           </p>
-          <p className="break-words">จุดสังเกต: {task.landmark}</p>
+          {/* TF-113: ไม่ได้ระบุจุดสังเกตก็บอกตรงๆ */}
+          <p className="break-words">{landmarkText(task.landmark)}</p>
         </div>
         <span
           data-testid="my-task-status"
