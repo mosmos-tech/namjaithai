@@ -5,8 +5,9 @@ import {
   type IncidentDefinition,
 } from "./types";
 
+// TF-114: เดิมคู่มือ สพฉ. (niems.go.th …/410634) 404 → กรมควบคุมโรค แนวทางเฝ้าระวังภัยสุขภาพในโรงเรียน (หัวข้อปฐมพยาบาล)
 const OTHER_OFFICIAL_SOURCE =
-  "https://www.niems.go.th/1/UploadAttachFile/2025/EBook/410634_20250717133908.pdf";
+  "https://www.ddc.moph.go.th/uploads/publish/1666520250113085031.pdf";
 
 export const other: IncidentDefinition = {
   code: IncidentType.OTHER,
@@ -50,6 +51,7 @@ export const other: IncidentDefinition = {
     {
       key: "SEVERE_HAZARD",
       label: { th: "มีอันตรายร้ายแรงต่อชีวิตหรือสารเคมีอันตราย", en: "Serious danger to life or hazardous chemicals" },
+      // TF-114: มีแค่ "สายไฟฟ้าแรงสูงขาด… ไม่ควรเข้าใกล้ เพราะอาจเกิดอันตรายได้" ไม่พูดถึงสารเคมี — รอผู้ตรวจ TF-73
       source: OTHER_OFFICIAL_SOURCE,
     },
   ],
@@ -67,18 +69,21 @@ export const other: IncidentDefinition = {
       text: {
         th: "ตั้งสติ อยู่ในพื้นที่ปลอดภัย และแจ้งข้อมูลตำแหน่งและสถานการณ์แก่เจ้าหน้าที่อย่างชัดเจน", en: "Stay calm, stay in a safe area, and clearly tell the responders your location and the situation.",
       },
+      // TF-114: "ผู้ปฐมพยาบาลจะต้องตั้งสติตนเองให้มั่นคง อย่าตื่นตกใจ"
       source: OTHER_OFFICIAL_SOURCE,
     },
     {
       text: {
         th: "หากมีผู้บาดเจ็บ ให้สังเกตสัญญาณชีพและอาการ ห้ามเคลื่อนย้ายผู้บาดเจ็บหากไม่จำเป็น", en: "If someone is injured, watch their vital signs and symptoms. Do not move the injured person unless necessary.",
       },
+      // TF-114: "อย่าเคลื่อนย้ายผู้ป่วยจากตำแหน่งเดิมที่พบ … ยกเว้นในกรณีที่อาจเกิดอันตราย"
       source: OTHER_OFFICIAL_SOURCE,
     },
     {
       text: {
         th: "หากมีสายไฟขาดหรือวัตถุอันตราย ให้อยู่ห่างอย่างน้อย 8–10 เมตร และกันผู้อื่นออกจากพื้นที่", en: "If there are broken power lines or hazardous objects, stay at least 8–10 meters away and keep others out of the area.",
       },
+      // TF-114: มีแค่ "สายไฟฟ้าแรงสูงขาด… ไม่ควรเข้าใกล้" ไม่มีระยะ 8–10 เมตร — รอผู้ตรวจ TF-73
       source: OTHER_OFFICIAL_SOURCE,
     },
   ],

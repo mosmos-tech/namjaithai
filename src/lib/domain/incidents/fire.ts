@@ -81,7 +81,8 @@ export const fire: IncidentDefinition = {
   dangerHotline: {
     number: "199",
     callFirst: { th: "โทรดับเพลิงก่อน", en: "call 199 (fire service) first" },
-    // เทศบาลตำบลบ้านเดื่อ (งานป้องกันและบรรเทาสาธารณภัย) หน้าแจ้งเหตุไฟไหม้: "หากเป็นเหตุฉุกเฉินเร่งด่วน กรุณาโทร 199"
-    source: "https://tumbonbanduea.go.th/frontpage/eservice/f/fire_report",
+    // TF-114 กรุงเทพมหานคร หน้าแรก gov.bangkok.go.th: "199 แจ้งเพลิงไหม้ Fire Emergency สำนักป้องกันและบรรเทาสาธารณภัย"
+    // (เดิมเทศบาลตำบลบ้านเดื่อ) · หาหน้าเฉพาะ/เอกสาร ปภ. สถ. ที่ระบุ 199 และเปิดได้ไม่เจอ — รอผู้ตรวจ TF-73
+    source: "https://gov.bangkok.go.th/",
   },
 };
