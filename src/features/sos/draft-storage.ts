@@ -62,7 +62,13 @@ export type GpsErrorCode = "PERMISSION_DENIED" | "POSITION_UNAVAILABLE" | "TIMEO
 
 export type SosStepNumber = 1 | 2 | 3 | 4 | 5;
 
-export type ReportMode = "SELF" | "ON_BEHALF";
+// TF-111: BYSTANDER = ผู้พบเห็นเหตุ (อยู่ที่เกิดเหตุแต่ไม่ใช่ผู้ประสบภัย)
+export type ReportMode = "SELF" | "ON_BEHALF" | "BYSTANDER";
+
+/** TF-101B/TF-111: ตอบ "ไม่ทราบ" ได้เฉพาะแจ้งแทน และผู้พบเห็นเหตุ (คนแจ้งไม่ใช่ผู้ประสบภัย) */
+function allowsUnknownAnswers(mode: ReportMode | undefined): boolean {
+  return mode === "ON_BEHALF" || mode === "BYSTANDER";
+}
 
 export type SelfEvacuateAnswer = boolean | "UNKNOWN";
 
@@ -278,6 +284,18 @@ export function applyIncidentTypeToDraft(draft: SosDraft, incidentType: Incident
  * - เปลี่ยนเป็น ON_BEHALF: ล้างพิกัดจาก GPS/ลิงก์ของเครื่องผู้แจ้ง กันส่งพิกัดผิดที่
  */
 export function applyReportModeToDraft(draft: SosDraft, mode: ReportMode): SosDraft {
+  // TF-111: ผู้พบเห็นอยู่ที่เกิดเหตุจริง — คง GPS ได้ ล้างแค่จุดกลางตำบล · คงคำตอบ "ไม่ทราบ" และความยินยอมบุคคลที่สาม
+  if (mode === "BYSTANDER") {
+    const clearAdminArea = draft.locationSource === LocationSource.ADMIN_AREA;
+    return {
+      ...draft,
+      reportMode: "BYSTANDER",
+      atScene: true,
+      ...(clearAdminArea
+        ? { lat: undefined, lng: undefined, accuracyM: undefined, locationSource: undefined }
+        : {}),
+    };
+  }
   if (mode === "SELF") {
     const clearAdminArea = draft.locationSource === LocationSource.ADMIN_AREA;
     return {
@@ -404,7 +422,8 @@ function validateDangerAnswers(
   t: SosText,
 ): void {
   const validWaterLevels = Object.values(WaterLevel) as string[];
-  const isOnBehalf = draft.reportMode === "ON_BEHALF";
+  // TF-111: ผู้พบเห็นเหตุตอบ "ไม่ทราบ" ได้เหมือนแจ้งแทน
+  const isOnBehalf = allowsUnknownAnswers(draft.reportMode);
   const hasDangerUnknown = isOnBehalf && draft.dangerSignsUnknown === true;
 
   if (!hasDangerUnknown && !Array.isArray(draft.dangerSigns)) {
@@ -1038,7 +1057,26 @@ export function validateStep5Draft(
     missingSummary: [],
   };
   const isOnBehalf = draft.reportMode === "ON_BEHALF";
+  // TF-111: ผู้พบเห็นเหตุ — ชื่อ/เบอร์ผู้ประสบภัยไม่บังคับ ไม่มีความสัมพันธ์ · ต้องยินยอมบุคคลที่สาม
+  const isBystander = draft.reportMode === "BYSTANDER";
   let normalizedVictimPhone: string | undefined;
+
+  if (isBystander) {
+    if ((draft.victimName ?? "").trim().length > 100) {
+      errors.victimName = t.v.victimNameTooLong;
+      errors.missingSummary.push(t.v.sumVictimName);
+    }
+    const rawVictimPhone = (draft.victimPhone ?? "").trim();
+    if (rawVictimPhone.length > 0) {
+      const norm = normalizePhoneInput(rawVictimPhone);
+      if (!THAI_PHONE_REGEX.test(norm)) {
+        errors.victimPhone = t.v.victimPhoneInvalid;
+        errors.missingSummary.push(t.v.sumVictimPhoneInvalid);
+      } else {
+        normalizedVictimPhone = norm;
+      }
+    }
+  }
 
   if (isOnBehalf) {
     const trimmedVictimName = (draft.victimName ?? "").trim();
@@ -1119,7 +1157,7 @@ export function validateStep5Draft(
     errors.healthConsent = t.v.healthConsentRequired;
     errors.missingSummary.push(t.v.sumHealthConsent);
   }
-  if (isOnBehalf && draft.thirdPartyConsent !== true) {
+  if ((isOnBehalf || isBystander) && draft.thirdPartyConsent !== true) {
     errors.thirdPartyConsent = t.v.thirdPartyConsentRequired;
     errors.missingSummary.push(t.v.sumThirdPartyConsent);
   }
@@ -1210,12 +1248,15 @@ export function loadSosDraft(
     // TF-101C: แปลงร่างเก่าที่มี atScene === true → reportMode: "SELF"
     // ส่วนร่างเก่าที่มี atScene === false (ยังไม่มี reportMode) คงค่า atScene ไว้ให้ SosWizard แปลงเมื่อสวิตช์เปิด
     const reportMode: ReportMode | undefined =
-      parsed.reportMode === "SELF" || parsed.reportMode === "ON_BEHALF"
+      parsed.reportMode === "SELF" ||
+      parsed.reportMode === "ON_BEHALF" ||
+      parsed.reportMode === "BYSTANDER" // TF-111
         ? parsed.reportMode
         : atScene === true
           ? "SELF"
           : undefined;
-    const isOnBehalf = reportMode === "ON_BEHALF";
+    // TF-111: ผู้พบเห็นเหตุเก็บคำตอบ "ไม่ทราบ" ได้เหมือนแจ้งแทน
+    const isOnBehalf = allowsUnknownAnswers(reportMode);
 
     // ร่างที่บันทึกก่อน TF-55 มี urgency แต่ไม่มีคำตอบใหม่ → กลับไปตอบขั้น 1 ใหม่
     const dangerSigns = Array.isArray(parsed.dangerSigns)
@@ -1651,6 +1692,8 @@ export async function submitSosDraft(
     const list = (items: string[], joiner: string) => items.join(joiner);
 
     const isOnBehalf = draft.reportMode === "ON_BEHALF";
+    // TF-111: ผู้พบเห็นเหตุ — ส่ง bystander + ความยินยอมบุคคลที่สาม · พิกัดแบบแจ้งเอง (GPS/ปักหมุด)
+    const isBystander = draft.reportMode === "BYSTANDER";
 
     const check5 = validateStep5Draft(draft, t);
     if (!check5.valid) {
@@ -1736,6 +1779,12 @@ export async function submitSosDraft(
             victimPhone: normalizedVictimPhone ?? "",
           }
         : {}),
+      ...(isBystander
+        ? {
+            victimName: (draft.victimName ?? "").trim(),
+            victimPhone: normalizedVictimPhone ?? "",
+          }
+        : {}),
       idempotencyKey,
     };
 
@@ -1768,7 +1817,7 @@ export async function submitSosDraft(
       }
     }
 
-    const dangerSignsUnknown = isOnBehalf && nextDraft.dangerSignsUnknown === true;
+    const dangerSignsUnknown = (isOnBehalf || isBystander) && nextDraft.dangerSignsUnknown === true;
     const basePayload = {
       incidentType: nextDraft.incidentType,
       ...(isOnBehalf ? {} : { atScene: nextDraft.atScene }),
@@ -1810,10 +1859,21 @@ export async function submitSosDraft(
             },
           }
         : {}),
+      // TF-111: ผู้พบเห็นเหตุ — ไม่กรอก = ไม่ส่งช่องนั้น (ส่ง {} ได้)
+      ...(isBystander
+        ? {
+            bystander: {
+              ...(nextDraft.victimName ? { victimName: nextDraft.victimName } : {}),
+              ...(normalizedVictimPhone ? { victimPhone: normalizedVictimPhone } : {}),
+            },
+          }
+        : {}),
       consent: nextDraft.consent,
       healthConsent: nextDraft.healthConsent,
       // TF-101E: ความยินยอมบุคคลที่สามส่งให้เซิร์ฟเวอร์ตรวจ (ฟอร์มบังคับติ๊กก่อนส่งอยู่แล้ว)
-      ...(isOnBehalf ? { thirdPartyConsent: nextDraft.thirdPartyConsent === true } : {}),
+      ...(isOnBehalf || isBystander // TF-111
+        ? { thirdPartyConsent: nextDraft.thirdPartyConsent === true }
+        : {}),
       // TF-63: ภาษาของฟอร์มที่ผู้แจ้งใช้ (กู้ภัยเห็นป้าย / ลิงก์ติดตามพาไปภาษานี้)
       reporterLocale: t.locale,
       ...(options.duplicateAction ? { duplicateAction: options.duplicateAction } : {}),
@@ -1862,6 +1922,14 @@ export async function submitSosDraft(
             caseCode: data.caseCode,
             trackingToken: data.trackingToken,
             confirmationToken: data.confirmationToken,
+          };
+        }
+        // TF-111: สวิตช์ผู้พบเห็นปิด (เช็กก่อน 403 ของแจ้งแทน)
+        if (data.code === "REPORT_BYSTANDER_DISABLED") {
+          return {
+            status: "api_error",
+            error: t.submit.bystanderDisabled,
+            idempotencyKey,
           };
         }
         if (response.status === 403 || data.code === "REPORT_ON_BEHALF_DISABLED") {

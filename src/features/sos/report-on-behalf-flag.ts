@@ -9,6 +9,8 @@ import { createClient } from "../../lib/supabase/client";
  * - Fail-closed: ค่าเริ่มต้นคือ false (ปิด) จนกว่าจะอ่านได้ true และเซิร์ฟเวอร์ตรวจซ้ำใน create_sos_case เสมอ
  */
 export const REPORT_ON_BEHALF_FLAG_STORAGE_KEY = "namjaithai-flag-report-on-behalf";
+// TF-111: สวิตช์ REPORT_BYSTANDER (ตัวเลือก "ผู้พบเห็นเหตุ") ใช้กลไกเดียวกัน แยกค่าที่จำในเครื่อง
+export const REPORT_BYSTANDER_FLAG_STORAGE_KEY = "namjaithai-flag-report-bystander";
 
 export type ReportOnBehalfFlagState = {
   enabled: boolean;
@@ -17,9 +19,10 @@ export type ReportOnBehalfFlagState = {
 
 export function readCachedReportOnBehalfFlag(
   storage: Pick<Storage, "getItem"> | undefined,
+  storageKey: string = REPORT_ON_BEHALF_FLAG_STORAGE_KEY,
 ): boolean | null {
   try {
-    const raw = storage?.getItem(REPORT_ON_BEHALF_FLAG_STORAGE_KEY);
+    const raw = storage?.getItem(storageKey);
     if (raw === "true") return true;
     if (raw === "false") return false;
     return null;
@@ -29,6 +32,15 @@ export function readCachedReportOnBehalfFlag(
 }
 
 export function useReportOnBehalfFlag(): ReportOnBehalfFlagState {
+  return useFeatureFlag("REPORT_ON_BEHALF", REPORT_ON_BEHALF_FLAG_STORAGE_KEY);
+}
+
+/** TF-111: สวิตช์ REPORT_BYSTANDER — fail-closed แบบเดียวกับแจ้งแทน */
+export function useReportBystanderFlag(): ReportOnBehalfFlagState {
+  return useFeatureFlag("REPORT_BYSTANDER", REPORT_BYSTANDER_FLAG_STORAGE_KEY);
+}
+
+function useFeatureFlag(key: string, storageKey: string): ReportOnBehalfFlagState {
   const [state, setState] = useState<ReportOnBehalfFlagState>({
     enabled: false,
     source: "loading",
@@ -36,7 +48,7 @@ export function useReportOnBehalfFlag(): ReportOnBehalfFlagState {
 
   useEffect(() => {
     let active = true;
-    const cached = readCachedReportOnBehalfFlag(window.localStorage);
+    const cached = readCachedReportOnBehalfFlag(window.localStorage, storageKey);
     void Promise.resolve().then(() => {
       if (active && cached !== null) {
         setState({ enabled: cached, source: "cache" });
@@ -49,13 +61,13 @@ export function useReportOnBehalfFlag(): ReportOnBehalfFlagState {
         const { data, error } = await createClient()
           .from("feature_flags")
           .select("is_enabled")
-          .eq("key", "REPORT_ON_BEHALF")
+          .eq("key", key)
           .limit(1)
           .abortSignal(AbortSignal.timeout(5000));
         if (error) throw error;
         const enabled = data?.[0]?.is_enabled === true;
         try {
-          window.localStorage.setItem(REPORT_ON_BEHALF_FLAG_STORAGE_KEY, String(enabled));
+          window.localStorage.setItem(storageKey, String(enabled));
         } catch {
           // เก็บในเครื่องไม่ได้ ใช้ค่ารอบนี้ไปก่อน
         }
@@ -70,7 +82,7 @@ export function useReportOnBehalfFlag(): ReportOnBehalfFlagState {
     return () => {
       active = false;
     };
-  }, []);
+  }, [key, storageKey]);
 
   return state;
 }

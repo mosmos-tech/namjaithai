@@ -131,6 +131,8 @@ export const SOS_TEXT_EN: SosText = {
     apiError: "We could not send your request right now. Please try again or call 1669 / 1784.",
     onBehalfDisabled:
       "Reporting on behalf of someone else is not available right now. Please call emergency hotlines 1669 / 1784 instead.",
+    bystanderDisabled:
+      "Reporting as a bystander is not available right now. Please call emergency hotlines 1669 / 199 instead.",
     networkError: "No network connection. Your answers are saved on this device.",
     photoRejected: "Photos could not be attached, but the rescue team has received your request.",
     photoFailed: OFFLINE_TEXT_EN.photoFailed,

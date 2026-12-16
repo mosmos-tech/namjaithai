@@ -56,7 +56,7 @@ import { SosStepperCard } from "./SosStepperCard";
 import { SosTopBar } from "./SosTopBar";
 import { DangerCallBar } from "./DangerCallBar";
 import { useEnabledIncidentTypes } from "../enabled-incidents";
-import { useReportOnBehalfFlag } from "../report-on-behalf-flag";
+import { useReportBystanderFlag, useReportOnBehalfFlag } from "../report-on-behalf-flag";
 import { loadStaticAdminAreas } from "../admin-areas-static";
 import { useHydrated } from "../../../lib/use-hydrated";
 import { HydrationPending } from "../../../components/public/HydrationPending";
@@ -91,6 +91,10 @@ export function SosWizard() {
   const enabledIncidents = useEnabledIncidentTypes();
   const reportOnBehalfFlag = useReportOnBehalfFlag();
   const isOnBehalf = reportOnBehalfFlag.enabled && draft.reportMode === "ON_BEHALF";
+  // TF-111: ผู้พบเห็นเหตุ — สวิตช์แยก REPORT_BYSTANDER · ขั้น 1 แสดงการ์ดเลือกโหมดเมื่อเปิดสวิตช์ใดสวิตช์หนึ่ง
+  const reportBystanderFlag = useReportBystanderFlag();
+  const isBystander = reportBystanderFlag.enabled && draft.reportMode === "BYSTANDER";
+  const reportModeCardsEnabled = reportOnBehalfFlag.enabled || reportBystanderFlag.enabled;
   // TF-68: ก่อน hydrate เสร็จ ปุ่มในฟอร์มกดแล้วการกดหายเงียบ จึงยังไม่แสดงฟอร์ม (แถบบนที่มีปุ่มโทร 1669 แสดงตลอด)
   const hydrated = useHydrated();
   const { t, locale } = useI18n();
@@ -229,6 +233,25 @@ export function SosWizard() {
     }
   }, [reportOnBehalfFlag.enabled, reportOnBehalfFlag.source, draft.atScene, draft.reportMode]);
 
+  // TF-111: สวิตช์ผู้พบเห็นปิดจากเครือข่าย → ล้างโหมดผู้พบเห็นกลับไปเริ่มขั้นที่ 1 (แบบเดียวกับแจ้งแทน)
+  useEffect(() => {
+    const current = getSosDraftSnapshot();
+    if (
+      reportBystanderFlag.source === "network" &&
+      !reportBystanderFlag.enabled &&
+      current.reportMode === "BYSTANDER"
+    ) {
+      saveSosDraft({
+        ...applyReportModeToDraft(current, "SELF"),
+        reportMode: undefined,
+        atScene: undefined,
+        victimName: "",
+        victimPhone: "",
+        currentStep: 1,
+      });
+    }
+  }, [reportBystanderFlag.enabled, reportBystanderFlag.source, draft.reportMode]);
+
   // TF-101C: โหลดไฟล์รายชื่อตำบลแบบ lazy เฉพาะเมื่อเลือกโหมดแจ้งแทน (ไม่โหลดตอนเปิดหน้าแรกหรือแจ้งให้ตัวเอง)
   useEffect(() => {
     if (!isOnBehalf) return;
@@ -256,7 +279,7 @@ export function SosWizard() {
     if (step1Attempted) {
       setStep1Errors(
         validateStep1Draft(next, knownEnabledTypes, t.sos, {
-          onBehalfEnabled: reportOnBehalfFlag.enabled,
+          onBehalfEnabled: reportModeCardsEnabled,
         }).errors,
       );
     }
@@ -269,7 +292,7 @@ export function SosWizard() {
     if (step1Attempted) {
       setStep1Errors(
         validateStep1Draft(next, knownEnabledTypes, t.sos, {
-          onBehalfEnabled: reportOnBehalfFlag.enabled,
+          onBehalfEnabled: reportModeCardsEnabled,
         }).errors,
       );
     }
@@ -278,7 +301,7 @@ export function SosWizard() {
   function handleStep1Next() {
     setStep1Attempted(true);
     const check = validateStep1Draft(draft, knownEnabledTypes, t.sos, {
-      onBehalfEnabled: reportOnBehalfFlag.enabled,
+      onBehalfEnabled: reportModeCardsEnabled,
     });
     setStep1Errors(check.errors);
 
@@ -286,9 +309,11 @@ export function SosWizard() {
       return;
     }
 
-    if (reportOnBehalfFlag.enabled) {
+    if (reportModeCardsEnabled) {
+      // TF-111: ร่างเก่าที่ตอบ "ไม่ได้อยู่ที่จุดเกิดเหตุ" เป็นแจ้งแทนได้เฉพาะตอนเปิดสวิตช์แจ้งแทน
       const chosenMode: ReportMode =
-        draft.reportMode ?? (draft.atScene === false ? "ON_BEHALF" : "SELF");
+        draft.reportMode ??
+        (draft.atScene === false && reportOnBehalfFlag.enabled ? "ON_BEHALF" : "SELF");
       updateDraft((prev) => ({
         ...applyReportModeToDraft(prev, chosenMode),
         currentStep: 2,
@@ -713,7 +738,7 @@ export function SosWizard() {
     // ตรวจความครบถ้วนของขั้นก่อนหน้าเมื่อผู้ใช้กดข้ามไปขั้นถัดไป
     if (targetStep > 1) {
       const check1 = validateStep1Draft(draft, knownEnabledTypes, t.sos, {
-        onBehalfEnabled: reportOnBehalfFlag.enabled,
+        onBehalfEnabled: reportModeCardsEnabled,
       });
       if (!check1.valid) {
         setStep1Attempted(true);
@@ -761,9 +786,10 @@ export function SosWizard() {
     }
 
     updateDraft((prev) => {
-      if (prev.currentStep === 1 && targetStep > 1 && reportOnBehalfFlag.enabled) {
+      if (prev.currentStep === 1 && targetStep > 1 && reportModeCardsEnabled) {
         const chosenMode: ReportMode =
-          prev.reportMode ?? (prev.atScene === false ? "ON_BEHALF" : "SELF");
+          prev.reportMode ??
+          (prev.atScene === false && reportOnBehalfFlag.enabled ? "ON_BEHALF" : "SELF");
         return {
           ...applyReportModeToDraft(prev, chosenMode),
           currentStep: targetStep,
@@ -851,6 +877,7 @@ export function SosWizard() {
               incidentType={draft.incidentType}
               atScene={draft.atScene}
               reportOnBehalfEnabled={reportOnBehalfFlag.enabled}
+              reportBystanderEnabled={reportBystanderFlag.enabled}
               reportMode={draft.reportMode}
               enabledIncidents={gridIncidents}
               errors={step1Errors}
@@ -864,7 +891,8 @@ export function SosWizard() {
           {hydrated && draft.currentStep === 2 && (
             <Step2Details
               incidentType={draft.incidentType ?? IncidentType.FLOOD}
-              isOnBehalf={isOnBehalf}
+              // TF-111: ปุ่ม "ไม่ทราบ" ขึ้นทั้งแจ้งแทนและผู้พบเห็นเหตุ (กติกา TF-101B)
+              isOnBehalf={isOnBehalf || isBystander}
               details={draft.details}
               dangerSigns={draft.dangerSigns}
               dangerSignsUnknown={draft.dangerSignsUnknown}
@@ -943,6 +971,7 @@ export function SosWizard() {
               return (
                 <Step5Contact
                   isOnBehalf={isOnBehalf}
+                  isBystander={isBystander}
                   victimName={draft.victimName ?? ""}
                   victimRelationship={draft.victimRelationship ?? ""}
                   victimPhone={draft.victimPhone ?? ""}

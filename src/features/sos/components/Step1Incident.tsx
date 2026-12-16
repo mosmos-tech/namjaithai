@@ -24,6 +24,8 @@ interface Step1IncidentProps {
   incidentType?: IncidentType;
   atScene?: boolean;
   reportOnBehalfEnabled?: boolean;
+  /** TF-111: สวิตช์ REPORT_BYSTANDER — ตัวเลือก "ผู้พบเห็นเหตุ" */
+  reportBystanderEnabled?: boolean;
   reportMode?: ReportMode;
   /** ประเภทที่แอดมินเปิดรับแจ้งอยู่ (TF-30) — ประเภทที่ปิดไม่แสดงในกริด */
   enabledIncidents: EnabledIncidentsState;
@@ -76,6 +78,7 @@ export function Step1Incident({
   incidentType,
   atScene,
   reportOnBehalfEnabled = false,
+  reportBystanderEnabled = false,
   reportMode,
   enabledIncidents,
   errors,
@@ -86,7 +89,29 @@ export function Step1Incident({
 }: Step1IncidentProps) {
   const { t, locale } = useI18n();
   const activeReportMode: ReportMode =
-    reportMode ?? (atScene === false ? "ON_BEHALF" : "SELF");
+    reportMode ?? (atScene === false && reportOnBehalfEnabled ? "ON_BEHALF" : "SELF");
+  // TF-111: การ์ดเลือกโหมดขึ้นเมื่อเปิดสวิตช์ใดสวิตช์หนึ่ง · ตัวเลือกที่ปิดสวิตช์ไม่แสดง
+  const reportModeOptions = [
+    { value: "SELF" as const, label: t.step1.reportForSelf, hint: t.step1.reportForSelfHint },
+    ...(reportOnBehalfEnabled
+      ? [
+          {
+            value: "ON_BEHALF" as const,
+            label: t.step1.reportOnBehalf,
+            hint: t.step1.reportOnBehalfHint,
+          },
+        ]
+      : []),
+    ...(reportBystanderEnabled
+      ? [
+          {
+            value: "BYSTANDER" as const,
+            label: t.step1.reportBystander,
+            hint: t.step1.reportBystanderHint,
+          },
+        ]
+      : []),
+  ];
   return (
     <>
       {/* 1. กริดไอคอนประเภทเหตุที่เปิดรับแจ้ง (TF-50: ปุ่มสูงอย่างน้อย 56px รองรับ ?type=FLOOD) */}
@@ -163,7 +188,7 @@ export function Step1Incident({
       </section>
 
       {/* 2. ใครต้องการความช่วยเหลือ (TF-101C เมื่อสวิตช์เปิด) หรืออยู่ที่จุดเกิดเหตุไหม (เดิมเมื่อสวิตช์ปิด) */}
-      {reportOnBehalfEnabled ? (
+      {reportOnBehalfEnabled || reportBystanderEnabled ? (
         <>
           <section aria-labelledby="who-needs-help-heading" className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
@@ -182,22 +207,10 @@ export function Step1Incident({
               role="radiogroup"
               aria-labelledby="who-needs-help-heading"
               data-testid="report-mode-group"
-              className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+              // TF-111: 3 ตัวเลือกเรียงลงทุกจอ (ข้อความยาว) · 2 ตัวเลือกคงแบบเดิม
+              className={`grid grid-cols-1 gap-3 ${reportModeOptions.length === 2 ? "sm:grid-cols-2" : ""}`}
             >
-              {(
-                [
-                  {
-                    value: "SELF" as const,
-                    label: t.step1.reportForSelf,
-                    hint: t.step1.reportForSelfHint,
-                  },
-                  {
-                    value: "ON_BEHALF" as const,
-                    label: t.step1.reportOnBehalf,
-                    hint: t.step1.reportOnBehalfHint,
-                  },
-                ] as const
-              ).map((option) => {
+              {reportModeOptions.map((option) => {
                 const selected = activeReportMode === option.value;
                 return (
                   <button
