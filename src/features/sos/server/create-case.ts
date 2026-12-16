@@ -12,6 +12,7 @@ import {
   formatAdminDuplicateNotice,
   SMS_CONSENT_VERSION,
   ON_BEHALF_CONSENT_VERSION,
+  BYSTANDER_CONSENT_VERSION,
   WEB_CONSENT_VERSION,
   type SosFormData,
   type CaseStatus,
@@ -396,7 +397,10 @@ export async function handleCreateSosCase(params: {
         ? SMS_CONSENT_VERSION
         : answers.onBehalf
           ? ON_BEHALF_CONSENT_VERSION
-          : WEB_CONSENT_VERSION,
+          : // TF-111: ผู้พบเห็นเหตุยินยอมฉบับแยก
+            answers.bystander
+            ? BYSTANDER_CONSENT_VERSION
+            : WEB_CONSENT_VERSION,
     ...(channel === "SMS" ? { channel: "SMS" as const } : {}),
     urgency: triage.level,
     triageReasons: triage.reasons,
@@ -478,6 +482,20 @@ export async function handleCreateSosCase(params: {
       } catch {
         // กรณีแปลง JSON ไม่ได้ ให้ตกไปตอบ 500 ด้านล่าง
       }
+    }
+
+    // TF-111: ผู้พบเห็นเหตุยังไม่เปิดใช้ (สวิตช์ REPORT_BYSTANDER ปิด)
+    if (error.code === "SOS51") {
+      return {
+        status: 403,
+        body: {
+          code: "REPORT_BYSTANDER_DISABLED",
+          error: "ยังแจ้งแบบผู้พบเห็นเหตุทางเว็บไม่ได้ กรุณาโทรสายด่วน 1669 / 199",
+          fieldErrors: {},
+          formErrors: [],
+          fields: [],
+        },
+      };
     }
 
     // TF-101B/C: แจ้งแทนยังไม่เปิดใช้ (สวิตช์ REPORT_ON_BEHALF ปิด — TF-101A)

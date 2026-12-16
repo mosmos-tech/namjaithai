@@ -54,6 +54,8 @@ export type TrackedCase = {
   lastStatusUpdatedAt: string;
   // TF-101D: เคสแจ้งแทน — ส่งเฉพาะความสัมพันธ์ (ไม่ส่งชื่อ/เบอร์ผู้ประสบภัยตาม PDPA)
   reportedOnBehalf?: boolean;
+  // TF-111: ผู้พบเห็นเหตุแจ้ง — หน้าติดตามซ่อนปุ่มยืนยันปิดเคส (TF-111B)
+  reportedByBystander?: boolean;
   victimRelationship?: string | null;
   area: { province: string | null; district: string | null; subdistrict: string | null };
   // null = ยังไม่มีทีมรับ; unitName เป็น null ได้ถ้ามีกู้ภัยรับแต่ไม่ได้ผูกหน่วย

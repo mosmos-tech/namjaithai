@@ -36,6 +36,8 @@ type RescueCaseRpcRow = {
   required_capabilities?: string[] | null;
   // TF-101A: ญาติแจ้งแทน (ปักหมุดเอง/ระดับตำบล อาจคลาดเคลื่อน)
   reported_on_behalf?: boolean | null;
+  // TF-111: ผู้พบเห็นเหตุแจ้ง (อยู่ที่เกิดเหตุแต่ไม่ใช่ผู้ประสบภัย)
+  reported_by_bystander?: boolean | null;
   distance_m: number | null;
   sort_k1: string;
   sort_k2: string;
@@ -65,6 +67,8 @@ export type RescueCase = {
   requiredCapabilities: string[];
   // TF-101A: เคสที่ญาติแจ้งแทน — หน้าจอแสดงป้ายใน TF-101D
   reportedOnBehalf: boolean;
+  // TF-111: เคสผู้พบเห็นเหตุ — หน้าจอแสดงป้ายใน TF-111C
+  reportedByBystander: boolean;
   distanceM: number | null;
 };
 
@@ -234,6 +238,7 @@ function toRescueCase(row: RescueCaseRpcRow): RescueCase {
     },
     requiredCapabilities: row.required_capabilities ?? [],
     reportedOnBehalf: row.reported_on_behalf === true,
+    reportedByBystander: row.reported_by_bystander === true, // TF-111
     distanceM: row.distance_m,
   };
 }
