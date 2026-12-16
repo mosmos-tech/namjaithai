@@ -151,6 +151,8 @@ export const step5Schema = z.object({
 // TF-101E: แจ้งแทนใช้ฉบับแยก เพราะยินยอมเพิ่มเรื่องข้อมูลบุคคลที่สาม (ผู้ประสบภัย) — แจ้งเองยังเป็นฉบับเดิม
 export const WEB_CONSENT_VERSION = "2026-11-06";
 export const ON_BEHALF_CONSENT_VERSION = "2026-12-14-ON-BEHALF";
+// TF-111: ผู้พบเห็นเหตุใช้ฉบับแยก (หน้า privacy มีหัวข้อผู้พบเห็น) · create_sos_case ตรวจซ้ำ
+export const BYSTANDER_CONSENT_VERSION = "2026-12-16-BYSTANDER";
 
 export const onBehalfSchema = z.object({
   victimName: z
@@ -180,6 +182,19 @@ export const onBehalfSchema = z.object({
 });
 export type OnBehalfData = z.infer<typeof onBehalfSchema>;
 
+// ── TF-111: ผู้พบเห็นเหตุ (อยู่ที่เกิดเหตุแต่ไม่ใช่ผู้ประสบภัย) ─────────────────────────────────
+// ชื่อ/เบอร์ผู้ประสบภัยไม่บังคับ (ผู้พบเห็นมักไม่รู้) · ไม่มีความสัมพันธ์ · ส่ง {} ได้
+// ฐานข้อมูลตรวจซ้ำใน create_sos_case และปฏิเสธเมื่อสวิตช์ REPORT_BYSTANDER ปิด
+export const bystanderSchema = z.object({
+  victimName: z
+    .string()
+    .transform((s) => s.trim() || undefined)
+    .pipe(z.string().max(100, "ชื่อต้องไม่เกิน 100 ตัวอักษร").optional())
+    .optional(),
+  victimPhone: onBehalfSchema.shape.victimPhone,
+});
+export type BystanderData = z.infer<typeof bystanderSchema>;
+
 export const sosSchema = step1Schema
   .merge(step2Schema)
   .merge(step3BaseSchema)
@@ -200,6 +215,7 @@ export const sosSchema = step1Schema
       .max(999999, "รหัสตำบลไม่ถูกต้อง")
       .optional(),
     onBehalf: onBehalfSchema.optional(),
+    bystander: bystanderSchema.optional(), // TF-111
     canSelfEvacuate: z.union([z.boolean(), z.literal("UNKNOWN")], {
       error: "กรุณาตอบว่าออกจากที่นั่นเองได้ไหม",
     }),
@@ -240,14 +256,22 @@ export const sosSchema = step1Schema
     path: ["otherDetail"],
   })
   // TF-101B: คนที่อยู่จุดเกิดเหตุเองตอบได้เสมอ "ไม่ทราบ" มีเฉพาะคนแจ้งแทน
-  .refine((d) => d.onBehalf !== undefined || d.canSelfEvacuate !== "UNKNOWN", {
-    message: "ตอบ ไม่ทราบ ได้เฉพาะตอนแจ้งแทนคนอื่น",
-    path: ["canSelfEvacuate"],
-  })
-  .refine((d) => d.onBehalf !== undefined || d.dangerSignsUnknown === undefined, {
-    message: "ตอบ ไม่ทราบ ได้เฉพาะตอนแจ้งแทนคนอื่น",
-    path: ["dangerSignsUnknown"],
-  })
+  // TF-111: ผู้พบเห็นเหตุตอบ "ไม่ทราบ" ได้ด้วย (ไม่รู้ว่าคนข้างในออกเองได้ไหม) — ใช้กติกา TF-101B เดิม
+  .refine(
+    (d) => d.onBehalf !== undefined || d.bystander !== undefined || d.canSelfEvacuate !== "UNKNOWN",
+    {
+      message: "ตอบ ไม่ทราบ ได้เฉพาะตอนแจ้งแทนคนอื่น",
+      path: ["canSelfEvacuate"],
+    },
+  )
+  .refine(
+    (d) =>
+      d.onBehalf !== undefined || d.bystander !== undefined || d.dangerSignsUnknown === undefined,
+    {
+      message: "ตอบ ไม่ทราบ ได้เฉพาะตอนแจ้งแทนคนอื่น",
+      path: ["dangerSignsUnknown"],
+    },
+  )
   .refine((d) => d.dangerSignsUnknown === undefined || d.dangerSigns.length === 0, {
     message: "ติ๊กสัญญาณอันตรายแล้ว ตอบ ไม่ทราบ ไม่ได้",
     path: ["dangerSignsUnknown"],
@@ -273,6 +297,19 @@ export const sosSchema = step1Schema
   })
   // TF-101E: ความยินยอมบุคคลที่สามบังคับที่เซิร์ฟเวอร์ (create_sos_case ตรวจซ้ำ)
   .refine((d) => d.onBehalf === undefined || d.thirdPartyConsent === true, {
+    message: "กรุณายืนยันความยินยอมให้ข้อมูลบุคคลที่สามก่อนส่งคำขอ",
+    path: ["thirdPartyConsent"],
+  })
+  // TF-111: ผู้พบเห็นเหตุ — แยกจากแจ้งแทน · อยู่ที่เกิดเหตุจริง ใช้ GPS/ปักหมุด/ลิงก์แผนที่ได้ ไม่มีจุดกลางตำบล
+  .refine((d) => d.bystander === undefined || d.onBehalf === undefined, {
+    message: "เลือกได้อย่างเดียว: แจ้งแทนคนอื่น หรือ ผู้พบเห็นเหตุ",
+    path: ["bystander"],
+  })
+  .refine((d) => d.bystander === undefined || d.locationSource !== "ADMIN_AREA", {
+    message: "ผู้พบเห็นเหตุต้องใช้ตำแหน่งปัจจุบันหรือปักหมุด",
+    path: ["locationSource"],
+  })
+  .refine((d) => d.bystander === undefined || d.thirdPartyConsent === true, {
     message: "กรุณายืนยันความยินยอมให้ข้อมูลบุคคลที่สามก่อนส่งคำขอ",
     path: ["thirdPartyConsent"],
   });

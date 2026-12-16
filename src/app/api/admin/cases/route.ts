@@ -77,7 +77,7 @@ export async function GET(request: NextRequest) {
   let query = db
     .from("cases")
     .select(
-      "id,case_code,status,urgency,incident_type,created_at,province,district,landmark,assigned_unit_id,assigned_rescuer_id,duplicate_of_case_id,version,is_demo,reported_on_behalf,location_source,accuracy_m,details",
+      "id,case_code,status,urgency,incident_type,created_at,province,district,landmark,assigned_unit_id,assigned_rescuer_id,duplicate_of_case_id,version,is_demo,reported_on_behalf,reported_by_bystander,location_source,accuracy_m,details",
     )
     // TF-70: คิวแอดมินเป็นงานจริง ไม่รวมเคสตัวอย่าง
     .eq("is_demo", false)
