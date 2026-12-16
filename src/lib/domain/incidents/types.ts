@@ -135,29 +135,35 @@ export const TF55_TRIAGE_TABLE_SOURCE =
   "ตารางกติกา TF-55 (เอกสารสถาปัตยกรรม อ้างอิง CBD สพฉ.) — รอตรวจกับต้นฉบับใน TF-54";
 
 /**
- * สัญญาณอันตรายที่ใช้กับทุกประเภทเหตุ (คู่มือปฏิบัติการแจ้งเหตุ 1669 สพฉ.)
+ * สัญญาณอันตรายที่ใช้กับทุกประเภทเหตุ
+ * TF-114: เดิมอ้างคู่มือ สพฉ. (niems.go.th …/410634) ซึ่ง 404 หลังเว็บ สพฉ. เปลี่ยนใหม่ และหาฉบับที่เปิดได้ไม่เจอ
+ * → กรมควบคุมโรค (แนวทางเฝ้าระวังภัยสุขภาพในโรงเรียน) และ CBD กพฉ. 2556
  * แต่ละประเภทเหตุเพิ่มสัญญาณเฉพาะของตัวเองต่อท้าย เช่น น้ำท่วม = มีคนอยู่ในน้ำ
  */
 export const UNIVERSAL_DANGER_SIGNS: readonly DangerSign[] = [
   {
     key: "UNCONSCIOUS",
     label: { th: "มีคนหมดสติ", en: "Someone is unconscious" },
-    source: "https://www.niems.go.th/1/UploadAttachFile/2025/EBook/410634_20250717133908.pdf",
+    // TF-114 กรมควบคุมโรค ขั้นตอนที่ 4: "โทรแจ้ง 1669 แจ้งว่ามีคนหมดสติ ไม่หายใจ"
+    source: "https://www.ddc.moph.go.th/uploads/publish/1666520250113085031.pdf",
   },
   {
     key: "ABNORMAL_BREATHING",
     label: { th: "มีคนหายใจผิดปกติ", en: "Someone is breathing abnormally" },
-    source: "https://www.niems.go.th/1/UploadAttachFile/2025/EBook/410634_20250717133908.pdf",
+    // TF-114 กรมควบคุมโรค ขั้นตอนที่ 5: "หากผู้ป่วยไม่รู้สึกตัว ไม่หายใจ หรือหายใจเฮือก ต้องรีบกดหน้าอก"
+    source: "https://www.ddc.moph.go.th/uploads/publish/1666520250113085031.pdf",
   },
   {
     key: "SEVERE_BLEEDING",
     label: { th: "มีคนเลือดออกมาก", en: "Someone is bleeding heavily" },
-    source: "https://www.niems.go.th/1/UploadAttachFile/2025/EBook/410634_20250717133908.pdf",
+    // TF-114 CBD กพฉ. 2556: "เลือดออกมาก ห้ามเลือดแล้วไม่หยุดไหล" (หมวดสัตว์กัดวิกฤต) · CBD4 เลือดออก — รอผู้ตรวจ TF-73
+    source: "https://tcep.or.th/sites/default/files/dispatch_final_.pdf",
   },
   {
     key: "CHEST_PAIN",
     label: { th: "มีคนเจ็บหน้าอก", en: "Someone has chest pain" },
-    source: "https://www.niems.go.th/1/UploadAttachFile/2025/EBook/410634_20250717133908.pdf",
+    // TF-114 CBD กพฉ. 2556: CBD7 "เจ็บแน่นหน้าอก" ในรายการกลุ่มอาการ
+    source: "https://tcep.or.th/sites/default/files/dispatch_final_.pdf",
   },
 ];
 
