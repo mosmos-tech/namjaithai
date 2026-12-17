@@ -180,7 +180,8 @@ function TrackedCaseLive({ caseCode, token }: { caseCode: string; token: string 
 
       {state.kind === "ready" && (
         <>
-          {state.data.status === "AWAITING_CONFIRMATION" && (
+          {/* TF-111C: ผู้พบเห็นเหตุไม่มีปุ่มยืนยันปิดเคส (เซิร์ฟเวอร์ปฏิเสธด้วย) → รอหัวหน้าหน่วยตาม TF-58 */}
+          {state.data.status === "AWAITING_CONFIRMATION" && !state.data.reportedByBystander && (
             <ReporterAccountConfirmation
               caseCode={caseCode}
               trackingToken={token}
@@ -256,6 +257,17 @@ function TrackedCaseDetail({
               : t.track.onBehalfBanner}
           </p>
         )}
+        {data.reportedByBystander && (
+          <div
+            data-testid="track-bystander"
+            className="mb-3 rounded-[10px] border border-teal-200 bg-teal-50 px-3 py-2 text-base text-teal-900"
+          >
+            <p className="font-semibold">{t.track.bystanderBanner}</p>
+            {(data.status === "ON_SITE" || data.status === "AWAITING_CONFIRMATION") && (
+              <p className="mt-1">{t.track.bystanderNoConfirm}</p>
+            )}
+          </div>
+        )}
         <span
           className={`inline-block rounded-[8px] px-3 py-1 text-base font-semibold ${BADGE_TONE[view.tone]}`}
         >
@@ -291,7 +303,7 @@ function TrackedCaseDetail({
 
         {data.team && <TeamCard team={data.team} />}
 
-        {data.status === "ON_SITE" && (
+        {data.status === "ON_SITE" && !data.reportedByBystander && (
           <p className="text-text-secondary mt-4 text-base">{t.track.onSiteConfirmHint}</p>
         )}
 

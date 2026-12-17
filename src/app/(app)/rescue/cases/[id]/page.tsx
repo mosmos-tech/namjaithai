@@ -16,6 +16,7 @@ import { getMyUnitCapabilities } from "@/features/rescue/server/my-unit-capabili
 import { CaseWait } from "@/features/rescue/components/CaseWait";
 import { LocationAccuracyBadge } from "@/features/rescue/components/LocationAccuracyBadge";
 import { OnBehalfBadge } from "@/features/rescue/components/OnBehalfBadge";
+import { BystanderBadge } from "@/features/rescue/components/BystanderBadge";
 import { StartRouteLink } from "@/features/rescue/components/StartRouteLink";
 import { caseNavigationUrl } from "@/features/rescue/start-route";
 import { createClient } from "@/lib/supabase/server";
@@ -65,6 +66,7 @@ type CaseRow = {
   details: Record<string, unknown>;
   reporter_locale: "th" | "en";
   reported_on_behalf: boolean;
+  reported_by_bystander?: boolean;
   assigned_rescuer_id: string | null;
 };
 type Event = {
@@ -113,7 +115,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const { data: item } = await supabase
     .from("cases")
     .select(
-      "id, case_code, status, incident_type, urgency, triage_reasons, system_urgency, urgency_override_reason, version, created_at, lat, lng, accuracy_m, location_source, province, district, subdistrict, landmark, details, reporter_locale, reported_on_behalf, assigned_rescuer_id",
+      "id, case_code, status, incident_type, urgency, triage_reasons, system_urgency, urgency_override_reason, version, created_at, lat, lng, accuracy_m, location_source, province, district, subdistrict, landmark, details, reporter_locale, reported_on_behalf, reported_by_bystander, assigned_rescuer_id",
     )
     .eq("id", id)
     .maybeSingle<CaseRow>();
@@ -261,6 +263,10 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         </p>
         <OnBehalfBadge
           reportedOnBehalf={item.reported_on_behalf}
+          locationSource={item.location_source}
+        />
+        <BystanderBadge
+          reportedByBystander={item.reported_by_bystander}
           locationSource={item.location_source}
         />
         <LocationAccuracyBadge

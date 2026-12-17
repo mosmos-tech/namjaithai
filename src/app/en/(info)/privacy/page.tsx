@@ -64,6 +64,31 @@ export default function EnglishPrivacyPage() {
           the affected person know when you can.
         </p>
       </section>
+      {/* TF-111C: bystander reports — draft, needs legal review before production */}
+      <section data-testid="privacy-bystander">
+        <h2 className="font-heading text-xl font-bold">When you report as a witness</h2>
+        <p>
+          If you are at the scene but are not the affected person (for example, you drive past a
+          house on fire), the GPS location or the pin you place is used as the incident location. We
+          therefore keep your location at the time of the report, together with your name and phone
+          number so the team can call you back.
+        </p>
+        <p>
+          The affected person&apos;s name and phone number are optional. Give them only if you know
+          them, together with the situation and health details you saw.
+        </p>
+        <p>
+          We process the affected person&apos;s information without first obtaining their consent to
+          prevent or suppress a danger to life, body or health, under the Personal Data Protection
+          Act B.E. 2562 (2019), Section 24(2), and for health information, Section 26(1).
+        </p>
+        <p>
+          The same people can see it and it is kept for the same period as any other case (the
+          rescuer and unit lead handling the case, and administrators · deleted 90 days after the
+          case is closed). Witnesses do not need to confirm that the case is closed; the team or the
+          unit lead confirms it.
+        </p>
+      </section>
       <section>
         <h2 className="font-heading text-xl font-bold">How long we keep it</h2>
         <p>

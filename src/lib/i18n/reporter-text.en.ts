@@ -414,6 +414,9 @@ export const REPORTER_TEXT_EN: ReporterText = {
     reportedAt: "Reported {time}",
     onBehalfBanner: "You reported this case on behalf of someone else",
     onBehalfBannerWithRelation: "You reported this case on behalf of someone else ({relationship})",
+    bystanderBanner: "You reported this case as a witness at the scene",
+    bystanderNoConfirm:
+      "The team will confirm the help with the affected people or the unit lead. You do not need to confirm that the case is closed.",
     area: "Area: {area}",
     emergencyBefore: "In a serious emergency, call",
     emergencyOr: "or",
