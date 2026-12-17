@@ -68,6 +68,8 @@ export const REPORTER_TEXT_EN: ReporterText = {
     reportForSelfHint: "I am at the scene right now",
     reportOnBehalf: "Someone else",
     reportOnBehalfHint: "Reporting for family or someone who cannot reach help",
+    reportBystander: "I'm at the scene, but not the one who needs help",
+    reportBystanderHint: "e.g. driving past a house on fire",
     notAtSceneTitle:
       "You cannot report for someone else — please call an emergency hotline instead",
     notAtSceneBody:
@@ -295,6 +297,10 @@ export const REPORTER_TEXT_EN: ReporterText = {
     victimPhoneHint: "If known and reachable (optional)",
     victimPhonePlaceholder: "e.g. 0891234567 (leave blank if unavailable)",
     reporterSectionTitle: "Your contact details (reporter)",
+    bystanderHeading: "5. Your contact details, the person who needs help (if known) and photos",
+    bystanderHint:
+      "Give your contact details. If you know the name or phone number of the person who needs help, add it too",
+    bystanderVictimSectionTitle: "Person who needs help (if known)",
     thirdPartyConsent:
       "I confirm the victim's information is accurate and submitted to provide emergency help under personal data protection rules (PDPA)",
     slowTitleOnBehalf:

@@ -15,6 +15,8 @@ import { format } from "../../../lib/i18n/locale";
 
 interface Step5ContactProps {
   isOnBehalf?: boolean;
+  /** TF-111: ผู้พบเห็นเหตุ — ชื่อ/เบอร์ผู้ประสบภัยไม่บังคับ ไม่มีความสัมพันธ์ ต้องยินยอมบุคคลที่สาม */
+  isBystander?: boolean;
   victimName?: string;
   victimRelationship?: string;
   victimPhone?: string;
@@ -57,6 +59,7 @@ interface Step5ContactProps {
  */
 export function Step5Contact({
   isOnBehalf = false,
+  isBystander = false,
   victimName = "",
   victimRelationship = "",
   victimPhone = "",
@@ -145,10 +148,14 @@ export function Step5Contact({
             id="step5-contact-heading"
             className="font-heading text-text-primary text-xl font-bold sm:text-[22px]"
           >
-            {isOnBehalf ? t.step5.onBehalfHeading : t.step5.heading}
+            {isOnBehalf
+              ? t.step5.onBehalfHeading
+              : isBystander
+                ? t.step5.bystanderHeading
+                : t.step5.heading}
           </h2>
           <p className="text-text-secondary mt-1 text-base">
-            {isOnBehalf ? t.step5.onBehalfHint : t.step5.hint}
+            {isOnBehalf ? t.step5.onBehalfHint : isBystander ? t.step5.bystanderHint : t.step5.hint}
           </p>
         </div>
 
@@ -258,7 +265,77 @@ export function Step5Contact({
           </div>
         )}
 
-        {isOnBehalf && (
+        {/* TF-111: ผู้พบเห็นเหตุ — ข้อมูลผู้ประสบภัยกรอกเฉพาะที่รู้ (ไม่บังคับทั้งสองช่อง · ไม่มีความสัมพันธ์) */}
+        {isBystander && (
+          <div
+            data-testid="bystander-victim-section"
+            className="border-primary-500/30 bg-bg-subtle/40 space-y-4 rounded-[12px] border p-4"
+          >
+            <h3 className="font-heading text-text-primary text-lg font-bold">
+              {t.step5.bystanderVictimSectionTitle}
+            </h3>
+
+            <div>
+              <label
+                htmlFor="sos-victim-name"
+                className="font-heading text-text-primary block text-base font-bold"
+              >
+                {t.step5.victimNameLabel}{" "}
+                <span className="text-text-secondary text-sm font-normal">{t.step5.optional}</span>
+              </label>
+              <input
+                id="sos-victim-name"
+                data-testid="input-victim-name"
+                type="text"
+                maxLength={100}
+                value={victimName}
+                onChange={(e) => onChangeVictimField?.("victimName", e.target.value)}
+                placeholder={t.step5.victimNamePlaceholder}
+                className="border-border-strong bg-bg-surface text-text-primary placeholder:text-text-secondary/70 focus:border-primary-600 mt-1.5 h-12 min-h-[48px] w-full rounded-[10px] border px-4 text-base focus:outline-none"
+              />
+              {errors.victimName && (
+                <p
+                  role="alert"
+                  data-testid="error-victim-name"
+                  className="font-heading mt-1.5 text-sm font-semibold text-red-600 sm:text-base"
+                >
+                  • {errors.victimName}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="sos-victim-phone"
+                className="font-heading text-text-primary block text-base font-bold"
+              >
+                {t.step5.victimPhoneLabel}{" "}
+                <span className="text-text-secondary text-sm font-normal">{t.step5.optional}</span>
+              </label>
+              <input
+                id="sos-victim-phone"
+                data-testid="input-victim-phone"
+                type="tel"
+                inputMode="tel"
+                value={victimPhone}
+                onChange={(e) => onChangeVictimField?.("victimPhone", e.target.value)}
+                placeholder={t.step5.victimPhonePlaceholder}
+                className="border-border-strong bg-bg-surface text-text-primary placeholder:text-text-secondary/70 focus:border-primary-600 mt-1.5 h-12 min-h-[48px] w-full rounded-[10px] border px-4 font-mono text-base placeholder:font-sans focus:outline-none"
+              />
+              {errors.victimPhone && (
+                <p
+                  role="alert"
+                  data-testid="error-victim-phone"
+                  className="font-heading mt-1.5 text-sm font-semibold text-red-600 sm:text-base"
+                >
+                  • {errors.victimPhone}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {(isOnBehalf || isBystander) && (
           <h3 className="font-heading text-text-primary text-lg font-bold">
             {t.step5.reporterSectionTitle}
           </h3>
@@ -540,7 +617,8 @@ export function Step5Contact({
             />
             <span>{t.step5.healthConsent}</span>
           </label>
-          {isOnBehalf && (
+          {/* TF-111: ผู้พบเห็นเหตุต้องยินยอมบุคคลที่สามเหมือนแจ้งแทน */}
+          {(isOnBehalf || isBystander) && (
             <div>
               <label className="flex min-h-12 items-start gap-3 text-base">
                 <input
