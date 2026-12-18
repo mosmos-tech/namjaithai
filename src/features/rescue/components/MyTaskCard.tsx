@@ -21,6 +21,7 @@ import { caseNavigationUrl } from "../start-route";
 import { CaseContact } from "./CaseContact";
 import { LocationAccuracyBadge } from "./LocationAccuracyBadge";
 import { OnBehalfBadge } from "./OnBehalfBadge";
+import { BystanderBadge } from "./BystanderBadge";
 import { SharingWarning, StartRouteLink } from "./StartRouteLink";
 
 export type MyTask = {
@@ -36,6 +37,7 @@ export type MyTask = {
   district: string | null;
   province: string | null;
   reported_on_behalf?: boolean;
+  reported_by_bystander?: boolean;
   location_source?: string | null;
   accuracy_m?: number | null;
   notes: { note: string; created_at: string }[];
@@ -134,6 +136,10 @@ export function MyTaskCard({ task }: { task: MyTask }) {
 
       <OnBehalfBadge
         reportedOnBehalf={task.reported_on_behalf}
+        locationSource={task.location_source}
+      />
+      <BystanderBadge
+        reportedByBystander={task.reported_by_bystander}
         locationSource={task.location_source}
       />
       <LocationAccuracyBadge

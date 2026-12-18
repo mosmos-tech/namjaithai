@@ -10,6 +10,7 @@ import {
 } from "@/lib/domain";
 import { LocationAccuracyBadge } from "@/features/rescue/components/LocationAccuracyBadge";
 import { OnBehalfBadge } from "@/features/rescue/components/OnBehalfBadge";
+import { BystanderBadge } from "@/features/rescue/components/BystanderBadge";
 
 type Case = {
   id: string;
@@ -27,6 +28,7 @@ type Case = {
   version: number;
   is_demo: boolean;
   reported_on_behalf?: boolean;
+  reported_by_bystander?: boolean;
   location_source?: string | null;
   accuracy_m?: number | null;
   details?: Record<string, unknown> | null;
@@ -224,6 +226,15 @@ export function AdminCases() {
                   />
                 </span>
               )}
+              {item.reported_by_bystander && (
+                <span className="mt-2 block">
+                  <BystanderBadge
+                    reportedByBystander={item.reported_by_bystander}
+                    locationSource={item.location_source}
+                    compact
+                  />
+                </span>
+              )}
             </button>
           ))}
           <div className="flex gap-2">
@@ -257,6 +268,10 @@ export function AdminCases() {
               <h2 className="text-xl font-bold">เคส {selected.case_code}</h2>
               <OnBehalfBadge
                 reportedOnBehalf={selected.reported_on_behalf}
+                locationSource={selected.location_source}
+              />
+              <BystanderBadge
+                reportedByBystander={selected.reported_by_bystander}
                 locationSource={selected.location_source}
               />
               <LocationAccuracyBadge

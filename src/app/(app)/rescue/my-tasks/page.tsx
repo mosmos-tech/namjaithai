@@ -35,7 +35,7 @@ async function MyTasks() {
   const { data: cases, error: casesError } = await supabase
     .from("cases")
     .select(
-      "id, case_code, status, version, incident_type, urgency, lat, lng, landmark, district, province, reported_on_behalf, location_source, accuracy_m",
+      "id, case_code, status, version, incident_type, urgency, lat, lng, landmark, district, province, reported_on_behalf, reported_by_bystander, location_source, accuracy_m",
     )
     .eq("assigned_rescuer_id", user.id)
     .eq("is_demo", false)

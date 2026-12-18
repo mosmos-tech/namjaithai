@@ -10,6 +10,8 @@ export type DeviceCaseRef = {
   confirmationToken?: string;
   lastStatus?: CaseStatus;
   dismissedPhase?: DeviceCaseDismissPhase;
+  /** TF-111C: ผู้พบเห็นเหตุแจ้ง — ไม่มีปุ่มยืนยันปิดเคส (เซิร์ฟเวอร์ปฏิเสธด้วย) */
+  bystander?: true;
 };
 
 export type DeviceCaseUpdateOptions = {
@@ -51,6 +53,7 @@ export function readDeviceCases(storage: Storage): DeviceCaseRef[] {
       if (x.dismissedPhase === "TRACKING" || x.dismissedPhase === "AWAITING_CONFIRMATION") {
         item.dismissedPhase = x.dismissedPhase;
       }
+      if (x.bystander === true) item.bystander = true;
       result.push(item);
     }
     return result.slice(-20);
@@ -84,6 +87,7 @@ export function rememberDeviceCase(storage: Storage, item: DeviceCaseRef): void 
           ? undefined
           : existing?.dismissedPhase;
     if (dismissedPhase) merged.dismissedPhase = dismissedPhase;
+    if (item.bystander || existing?.bystander) merged.bystander = true;
 
     storage.setItem(KEY, JSON.stringify([...remaining, merged].slice(-20)));
     if (typeof window !== "undefined") {
@@ -141,6 +145,7 @@ export function updateDeviceCaseStatus(
       ...(prev.confirmationToken ? { confirmationToken: prev.confirmationToken } : {}),
       lastStatus: nextStatus,
       ...(nextDismissedPhase ? { dismissedPhase: nextDismissedPhase } : {}),
+      ...(prev.bystander ? { bystander: true as const } : {}),
     };
 
     const nextCases = [...cases];
@@ -172,12 +177,34 @@ export function dismissDeviceCase(
       ...(prev.confirmationToken ? { confirmationToken: prev.confirmationToken } : {}),
       ...(prev.lastStatus ? { lastStatus: prev.lastStatus } : {}),
       dismissedPhase: phase,
+      ...(prev.bystander ? { bystander: true as const } : {}),
     };
 
     const nextCases = [...cases];
     nextCases[index] = updated;
     storage.setItem(KEY, JSON.stringify(nextCases));
     if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("namjaithai:device-cases"));
+    }
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** TF-111C: จำว่าเคสนี้ผู้พบเห็นเหตุแจ้ง (จากผลติดตามของเซิร์ฟเวอร์) เพื่อไม่แสดงปุ่มยืนยันปิดเคส */
+export function markDeviceCaseBystander(
+  storage: Storage,
+  caseCode: string,
+  options?: DeviceCaseUpdateOptions,
+): void {
+  try {
+    const cases = readDeviceCases(storage);
+    const index = cases.findIndex((x) => x.caseCode === caseCode);
+    if (index < 0 || cases[index].bystander) return;
+    const nextCases = [...cases];
+    nextCases[index] = { ...cases[index], bystander: true };
+    storage.setItem(KEY, JSON.stringify(nextCases));
+    if (!options?.silent && typeof window !== "undefined") {
       window.dispatchEvent(new Event("namjaithai:device-cases"));
     }
   } catch {

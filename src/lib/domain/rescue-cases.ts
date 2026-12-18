@@ -101,6 +101,29 @@ export function onBehalfLocationBadge(
     : ON_BEHALF_MANUAL_PIN_LABEL;
 }
 
+export const BYSTANDER_LABEL = "ผู้พบเห็นเหตุแจ้ง";
+export const BYSTANDER_MANUAL_PIN_LABEL = "ผู้พบเห็นเหตุแจ้ง · ปักหมุดเอง";
+
+/**
+ * ป้ายผู้แจ้งสำหรับกู้ภัย/แอดมิน (TF-111C) — ฟังก์ชันใหม่ ไม่แก้ onBehalfLocationBadge เดิม
+ * - ผู้พบเห็นเหตุ: "ผู้พบเห็นเหตุแจ้ง" (+ " · ปักหมุดเอง" เมื่อปักหมุดเอง)
+ *   GPS ของผู้พบเห็น = จุดเกิดเหตุ (ยืนอยู่ที่เกิดเหตุ) จึงไม่ต้องเตือนเพิ่ม
+ * - แจ้งแทน: ใช้ป้ายเดิมของ TF-101D
+ * - แจ้งเอง: ไม่มีป้าย
+ */
+export function reporterBadge(input: {
+  reportedOnBehalf?: boolean | null;
+  reportedByBystander?: boolean | null;
+  locationSource?: string | null;
+}): string | null {
+  if (input.reportedByBystander) {
+    return input.locationSource === LocationSource.MANUAL_PIN
+      ? BYSTANDER_MANUAL_PIN_LABEL
+      : BYSTANDER_LABEL;
+  }
+  return onBehalfLocationBadge(input.reportedOnBehalf, input.locationSource);
+}
+
 /**
  * ป้ายเตือนพิกัดไม่แม่น (TF-23 ใช้ข้อมูลจาก TF-65)
  * พิกัดจาก GPS ดูจากค่าความคลาดเคลื่อน — ปักเอง/วางลิงก์ไม่มีค่าความคลาดเคลื่อน

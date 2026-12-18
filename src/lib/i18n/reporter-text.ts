@@ -431,6 +431,10 @@ export const REPORTER_TEXT_TH = {
     reportedAt: "แจ้งเมื่อ {time}",
     onBehalfBanner: "คุณแจ้งแทนผู้ประสบภัย",
     onBehalfBannerWithRelation: "คุณแจ้งแทนผู้ประสบภัย ({relationship})",
+    // TF-111C: ผู้พบเห็นเหตุไม่มีปุ่มยืนยันปิดเคส — หัวหน้าหน่วยปิดเคสแทน (TF-58)
+    bystanderBanner: "คุณแจ้งในฐานะผู้พบเห็นเหตุ",
+    bystanderNoConfirm:
+      "ทีมจะยืนยันการช่วยเหลือกับผู้ประสบภัยหรือหัวหน้าหน่วยเอง คุณไม่ต้องกดยืนยันปิดเคส",
     area: "พื้นที่: {area}",
     emergencyBefore: "ฉุกเฉินมาก โทร",
     emergencyOr: "หรือ",

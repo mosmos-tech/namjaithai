@@ -2,6 +2,7 @@ import { CaseStatus } from "@/lib/domain/case-status";
 import { stripLocale } from "@/lib/i18n/locale";
 import {
   forgetDeviceCase,
+  markDeviceCaseBystander,
   readDeviceCases,
   updateDeviceCaseStatus,
   type DeviceCaseRef,
@@ -114,7 +115,9 @@ function isConfirmEligible(entry: CaseBarEntry): entry is ConfirmCaseBarEntry {
     entry.status === "AWAITING_CONFIRMATION" &&
     typeof entry.ref.confirmationToken === "string" &&
     entry.ref.confirmationToken.length > 0 &&
-    entry.ref.dismissedPhase !== "AWAITING_CONFIRMATION"
+    entry.ref.dismissedPhase !== "AWAITING_CONFIRMATION" &&
+    // TF-111C: ผู้พบเห็นเหตุไม่ใช่ผู้ประสบภัย ยืนยันปิดเคสไม่ได้ → แสดงแบบติดตามแทน (รอหัวหน้าหน่วย TF-58)
+    entry.ref.bystander !== true
   );
 }
 
@@ -261,6 +264,9 @@ export async function syncDeviceCases(options: {
         updateDeviceCaseStatus(options.storage, item.caseCode, status as CaseStatus, {
           silent: true,
         });
+        if ((data as { reportedByBystander?: unknown }).reportedByBystander === true) {
+          markDeviceCaseBystander(options.storage, item.caseCode, { silent: true });
+        }
       } else {
         hasError = true;
       }

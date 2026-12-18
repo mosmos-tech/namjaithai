@@ -49,6 +49,12 @@ export async function POST(request: Request, context: Context) {
       p_decision: input.data.decision,
     });
   }
+  // TF-111C: เคสผู้พบเห็นเหตุ — เซิร์ฟเวอร์ปฏิเสธการยืนยันปิดเคส (หัวหน้าหน่วยปิดแทนตาม TF-58)
+  if (result.error?.code === "SOS52")
+    return Response.json(
+      { error: "เคสที่ผู้พบเห็นเหตุแจ้ง ทีมจะยืนยันการช่วยเหลือเอง", code: "BYSTANDER_NO_CONFIRM" },
+      { status: 403, headers },
+    );
   if (result.error)
     return Response.json(
       { error: "ไม่สามารถยืนยันเคสได้" },

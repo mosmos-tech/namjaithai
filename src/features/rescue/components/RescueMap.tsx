@@ -43,6 +43,7 @@ import { DEFAULT_THAILAND_CENTER } from "@/features/sos/draft-storage";
 import { RescueLiveStatus } from "./RescueLiveStatus";
 import { LocationAccuracyBadge } from "./LocationAccuracyBadge";
 import { OnBehalfBadge } from "./OnBehalfBadge";
+import { BystanderBadge } from "./BystanderBadge";
 import { UnitScopeNote } from "./UnitScopeNote";
 import { DutyModeToggle } from "./DutyModeToggle";
 import { useTeamMarkers, type TeamLocation } from "./TeamMarkers";
@@ -802,7 +803,8 @@ export function RescueMap({
                 data-status={c.status}
                 data-incident={c.incident_type}
                 data-on-behalf={c.reportedOnBehalf ? "true" : undefined}
-                aria-label={`หมุดเคส ${c.caseCode} ${INCIDENT_REGISTRY[c.incident_type].label.th} ความเร่งด่วน ${c.urgency}${c.reportedOnBehalf ? " แจ้งแทน" : ""}`}
+                data-bystander={c.reportedByBystander ? "true" : undefined}
+                aria-label={`หมุดเคส ${c.caseCode} ${INCIDENT_REGISTRY[c.incident_type].label.th} ความเร่งด่วน ${c.urgency}${c.reportedOnBehalf ? " แจ้งแทน" : ""}${c.reportedByBystander ? " ผู้พบเห็นเหตุแจ้ง" : ""}`}
                 onClick={() => setSelectedCase(c)}
                 style={{
                   position: "absolute",
@@ -947,6 +949,10 @@ function CaseDetailSheet({
 
       <OnBehalfBadge
         reportedOnBehalf={item.reportedOnBehalf}
+        locationSource={item.locationSource}
+      />
+      <BystanderBadge
+        reportedByBystander={item.reportedByBystander}
         locationSource={item.locationSource}
       />
 

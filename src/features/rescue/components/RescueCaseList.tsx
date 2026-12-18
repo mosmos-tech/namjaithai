@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { LocationAccuracyBadge } from "./LocationAccuracyBadge";
 import { OnBehalfBadge } from "./OnBehalfBadge";
+import { BystanderBadge } from "./BystanderBadge";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   capabilityListText,
@@ -396,6 +397,10 @@ function RescueCaseCard({ item, now }: { item: RescueCase; now: number }) {
 
       <OnBehalfBadge
         reportedOnBehalf={item.reportedOnBehalf}
+        locationSource={item.locationSource}
+      />
+      <BystanderBadge
+        reportedByBystander={item.reportedByBystander}
         locationSource={item.locationSource}
       />
 
