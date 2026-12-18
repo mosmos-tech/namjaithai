@@ -274,9 +274,14 @@ test.describe("ขั้นที่ 2 รายละเอียดเหต�
         await expectStep(page, step);
       }
       await expect(bar).toBeVisible();
-      // แถบต้องอยู่บนสุดของจอ แม้เลื่อนลงล่างสุด
+      // TF-116: แถบติดใต้ header (ไม่ทับแถบสายด่วน/เมนู) แม้เลื่อนลงล่างสุด — เดิมติดขอบบน y ≤ 1 (เปลี่ยนการออกแบบ)
       await page.mouse.wheel(0, 4000);
-      await expect.poll(async () => (await bar.boundingBox())?.y).toBeLessThanOrEqual(1);
+      const headerBottom = await page
+        .locator("header.sticky")
+        .evaluate((h) => h.getBoundingClientRect().bottom);
+      await expect
+        .poll(async () => Math.abs((await bar.boundingBox())!.y - headerBottom))
+        .toBeLessThanOrEqual(1);
       const callButton = bar.getByRole("link", { name: /โทร 1669/ });
       await expect
         .poll(() =>
